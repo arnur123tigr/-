@@ -1,6 +1,0 @@
-sfx + music ok 101.3
-mix_ru.wav: -14.0 LUFS, peak -1.5 dBFS, master +4.2 dB | voice gain +3.7 dB, music gain -14.6 dB | while the narrator speaks the voice leads by: median 17.7 dB, 5% worst 6.7 dB, least -1.2 dB (31.0 s, 40.2 s, 77.6 s, 96.0 s); in the speech band: median 20.1 dB, 5% worst 4.9 dB, least -4.3 dB
-mix_ru_no_music.wav: -14.0 LUFS, peak -1.5 dBFS, master +4.0 dB | voice gain +3.7 dB | while the narrator speaks the voice leads by: median 124.4 dB, 5% worst 9.7 dB, least 0.2 dB (30.0 s, 31.0 s, 77.6 s, 96.0 s); in the speech band: median 63.6 dB, 5% worst 5.9 dB, least -4.1 dB
-frame 0/3039
-frame 300/3039
-frame 600/3039
