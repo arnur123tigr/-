@@ -1,0 +1,108 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{width:540px;height:960px;display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script src="engine.js"></script>
+<script>
+// «Почему Кипр разделён на четыре части» — RU remake, voice Microsoft Svetlana.
+const OFF = .3;
+let B = {}, SH = null, CAPS = [], END = 100;
+const V = k => B[k] + OFF;
+TEX.push({ k: 'world', l0: -180, l1: 180, b0: -90, b1: 90 });
+TEX.push({ k: 'europe', l0: -12, l1: 22, b0: 34, b1: 60, minppd: 14 });
+TEX.push({ k: 'med', l0: 18, l1: 42, b0: 28, b1: 44, minppd: 14 });
+TEX.push({ k: 'cyprus', l0: 31.8, l1: 34.8, b0: 34.3, b1: 35.9, minppd: 80 });
+</script>
+<script src="helpers.js"></script>
+<script src="lib.js"></script>
+<script>
+const CYC = [33.2, 35.05], C1 = [32.95, 34.95], C2 = [33.65, 35.3], C3 = [33.32, 35.16], C4a = [33.75, 35.0], C4b = [32.95, 34.62], ATH = [23.7, 38.0], ANK = [32.9, 39.9];
+const BL = '#3D7BFF', RD = '#E8443A', GN = '#3DDC84', OR = '#FF9F1A', GKW = '#7FC8FF';
+function buildCam() {
+  window.CK = [[0, 30, 37, 16], [V('eu') - .3, 14, 46, 9], [V('fifty') - .2, 33, 35.4, 70], [V('two') - .3, 33.35, 35.1, 320], [V('what') + .5, 33.35, 35.1, 320],
+    [V('greek') - .3, 29, 36.5, 20], [V('comm') - .3, 33.35, 35.1, 320], [V('brit') - .5, 33.35, 35.1, 320], [V('brit') - .3, 22, 44, 7], [V('coln') + .5, 22, 44, 7], [V('indep') + .2, 33.35, 35.1, 320], [V('conf') + .6, 33.35, 35.1, 300],
+    [V('enos') - .3, 28.6, 36.8, 55], [V('tk') - .3, 33.35, 35.1, 300], [V('y1974') - .3, 28.6, 37.2, 50], [V('resp') + .2, 33.2, 36.4, 120], [V('res') - .2, 33.35, 35.1, 320], [V('vend') + 3, 33.35, 35.1, 300, 'l']];
+}
+function num(n, lon, lat, a, col) { if (a <= 0) return; const [x, y] = P(lon, lat); const p = back(clamp(a * 1.4)); ctx.save(); ctx.globalAlpha = clamp(a * 2); ctx.translate(x, y); ctx.scale(p, p); txt(String(n), 0, 0, 96, '#fff', 'MB', { stroke: 10, sc: 'rgba(0,0,0,.6)', shadow: col, blur: 24 }); ctx.restore(); }
+function people(x, y, col, a, n = 5, cross) { if (a <= 0) return; for (let i = 0; i < n; i++) pawn(x + (i - (n - 1) / 2) * 46, y + (i % 2) * 16, .42, a * ap(a, i * .1, .3), i, 'person', { col }); }
+function render(t) {
+  CAM = camAt(CK, t);
+  drawMap(.1);
+  vignette(.55);
+  borders(SH.borders, .35);
+  const A = (a, b, f = .3) => win(t, V(a), V(b), f);
+  const pulse = .86 + .14 * Math.sin(t * 5);
+  // 1. hook: Cyprus, EU, split in two, four parts
+  { const a = A('0', 'greek', .3);
+    const [cx, cy] = P(...CYC); const ah = a * (1 - ap(t, V('eu') - .3, .3));
+    head('Кипр', ah, BR.acc, H * .2, 110); straightArrow(cx - 40, cy - 220, cx - 6, cy - 30, eout(ap(t, .2, .5)), ah, BR.acc, 12);
+    const ae = A('eu', 'fifty', .3); region(SH.EU, '#2F55D4', ae * pulse, { fill: .5 }); flag('eu', ...P(14, 48), 160, ae, 1, t); pill('Евросоюз', W / 2, H * .16, 52, ae, { line: '#FFCC00' });
+    const ac = A('fifty', 'greek', .3);
+    region(SH.CY, '#ffffff', ac * (1 - ap(t, V('two') - .2, .4)) * .7);
+    bigNum('50+ лет', H * .2, 130, ac * (1 - ap(t, V('four') - .3, .3)), BR.acc, 'фактически разделён');
+    const a2 = ac * ap(t, V('two') - .2, .4), a4 = ap(t, V('four') - .2, .4);
+    region(SH.CYP, BL, a2 * pulse); region(SH.CYN, RD, a2 * pulse);
+    region(SH.CNM, GN, a2 * a4, { fill: .8, lw: 3 }); region(SH.ESB, OR, a2 * a4, { fill: .8, lw: 3 }); region(SH.WSB, OR, a2 * a4, { fill: .8, lw: 3 });
+    num(1, ...C1, a2 * ap(t, V('two'), .3), BL); num(2, ...C2, a2 * ap(t, V('two') + .3, .3), RD); num(3, 33.15, 35.33, a2 * a4, GN); num(4, 33.85, 34.8, a2 * ap(t, V('four') + .3, .3), OR); num(4, 32.85, 34.42, a2 * ap(t, V('four') + .4, .3), OR);
+    head('Что здесь происходит?', ac * ap(t, V('what') - .2, .3), '#fff', H * .17, 80); }
+  // 2. Greek world -> Ottoman Empire
+  { const a = A('greek', 'comm', .3); const ao = ap(t, V('ott') - .3, .5);
+    region(SH.GRK, GKW, a * (1 - ao) * pulse, { fill: .5 }); region(SH.OTT, RD, a * ao * pulse, { fill: .45 });
+    head('Греческий мир', a * (1 - ao), GKW, H * .16, 84); head('Османская империя', a * ao, RD, H * .16, 80);
+    yearTag('1571 – 1878', W / 2, H * .25, a * ao, 70); }
+  // 3. two communities
+  { const a = A('comm', 'brit', .3);
+    region(SH.CY, '#ffffff', a * .35, { fill: .2 });
+    const [gx, gy] = P(33.0, 34.95), [tx, ty] = P(33.7, 35.35);
+    people(gx, gy + 40, '#3D7BFF', a * ap(t, V('gc') - .2, .3)); people(tx, ty + 40, '#E8443A', a * ap(t, V('tc') - .2, .3));
+    pill('греки-киприоты', gx, gy + 110, 40, a * ap(t, V('gc') - .2, .3), { line: BL }); pill('турки-киприоты', tx, ty - 100, 40, a * ap(t, V('tc') - .2, .3), { line: RD });
+    head('Две общины', a * ap(t, V('comm') - .1, .3), BR.acc, H * .16, 84); }
+  // 4. British colony
+  { const a = A('brit', 'indep', .3);
+    region(SH.GBR, OR, a * pulse); region(SH.CY, OR, a * ap(t, V('brit') + .4, .4) * pulse);
+    flag('uk', ...P(-2, 54.5), 90, a, 1, t); flag('uk', ...P(33.3, 36.6), 70, a * ap(t, V('brit') + .4, .4), 1, t);
+    dashedPath([[-2, 51], [-6, 44], [-8, 38], [-5, 36], [10, 37.5], [25, 35], [33, 35]], ap(t, V('brit'), 1.2), a, OR);
+    head('Британская колония', a * ap(t, V('coln') - .5, .3), OR, H * .16, 78); yearTag('1878', W / 2, H * .25, a * ap(t, V('brit') + .2, .3), 80); }
+  // 5. independence 1960, bases, Republic
+  { const a = A('indep', 'conf', .3); const ab = ap(t, V('bases') - .1, .4), ar = ap(t, V('rest') - .2, .4);
+    region(SH.CYP, BL, a * ar * pulse); region(SH.CYN, BL, a * ar * pulse); region(SH.CNM, BL, a * ar * pulse);
+    region(SH.CY, '#ffffff', a * (1 - ar) * .5, { fill: .3 });
+    region(SH.ESB, OR, a * ab, { fill: .85, lw: 4 }); region(SH.WSB, OR, a * ab, { fill: .85, lw: 4 });
+    yearTag('1960', W / 2, H * .16, a * ap(t, V('gave') - .3, .3), 140); flag('cy', W / 2, H * .3, 160, a * ap(t, V('gave'), .3) * (1 - ab));
+    const [ex, ey] = P(...C4a), [wx, wy] = P(...C4b); flag('uk', ex + 30, ey + 110, 60, a * ab, 1, t); flag('uk', wx, wy + 90, 60, a * ab, 1, t);
+    pill('британские базы ≈ 3%', W / 2, H * .3, 46, a * ap(t, V('three') - .3, .3) * (1 - ar), { line: OR });
+    pill('Республика Кипр', W / 2, H * .3, 52, a * ar, { line: BL }); }
+  // 6. conflict, Enosis vs Taksim
+  { const a = A('conf', 'y1974', .3);
+    region(SH.CY, '#ffffff', a * .35, { fill: .25 });
+    const [cx, cy] = P(...CYC); if (a > 0) for (let k = 0; k < 6; k++) { const ph = (t * 1.3 + k / 6) % 1; ctx.save(); ctx.globalAlpha = a * (1 - ph) * ap(t, V('war') - .3, .3) * (1 - ap(t, V('enos') - .3, .3)); ctx.fillStyle = k % 2 ? '#FF5A3D' : '#FFC93C';
+      ctx.beginPath(); ctx.arc(cx + Math.cos(k * 1.7) * (60 + ph * 200), cy + Math.sin(k * 1.7) * (40 + ph * 140), 18 * (1 - ph), 0, 7); ctx.fill(); ctx.restore(); }
+    head('Конфликт', a * ap(t, V('war') - .2, .3) * (1 - ap(t, V('enos') - .3, .3)), '#FF5A3D', H * .16, 90);
+    const ae = A('enos', 'tk', .3); region(SH.GRC, GKW, ae * pulse); region(SH.CY, GKW, ae * pulse);
+    arrow(...P(32.6, 35.4), ...P(24.5, 37.6), ...P(28.5, 38.8), ap(t, V('gr') - .5, 1), ae, 12); flag('gr', ...P(22.3, 39.4), 80, ae, 1, t);
+    pill('Энозис = объединение с Грецией', W / 2, H * .16, 40, ae * ap(t, V('eno') - .3, .3), { line: GKW });
+    const ak = A('tk', 'y1974', .3); region(SH.CYP, BL, ak * .8); region(SH.CYN, RD, ak * .8);
+    const [x0, y0] = P(32.3, 35.15), [x1, y1] = P(34.3, 35.25); ctx.save(); ctx.globalAlpha = ak; ctx.strokeStyle = '#fff'; ctx.lineWidth = 8; ctx.setLineDash([24, 16]); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(lerp(x0, x1, eout(ap(t, V('part') - .3, 1))), lerp(y0, y1, eout(ap(t, V('part') - .3, 1)))); ctx.stroke(); ctx.restore();
+    pill('Таксим = раздел острова', W / 2, H * .16, 44, ak * ap(t, V('taks') - .3, .3), { line: RD }); }
+  // 7. 1974: junta coup, Turkish invasion, TRNC
+  { const a = A('y1974', 'un', .3);
+    const aj = a * (1 - ap(t, V('resp') - .3, .3)); region(SH.GRC, '#8A1C1C', aj * ap(t, V('junta') - .2, .3) * pulse); region(SH.CY, '#ffffff', aj * .4, { fill: .25 });
+    yearTag('1974', W / 2, H * .16, a * (1 - ap(t, V('res') - .3, .3)), 140); pill('хунта в Греции → переворот на Кипре', W / 2, H * .26, 36, aj * ap(t, V('junta') - .1, .3), { line: RD });
+    const fl = 1 - ap(t, V('coup') + .1, .5); if (fl < 1 && fl > 0) { ctx.save(); ctx.globalAlpha = aj * fl * .6; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    const at = a * ap(t, V('resp') - .2, .3); region(SH.TUR, RD, at * .7, { fill: .3 }); flag('tr', ...P(33.2, 37.4), 90, at, 1, t);
+    for (let k = 0; k < 3; k++) { const [ax, ay] = P(32.6 + k * .5, 36.9), [bx, by] = P(32.9 + k * .4, 35.45); straightArrow(ax, ay, bx, by, eout(ap(t, V('troops') - .2 + k * .2, .8)), at * (1 - ap(t, V('res') - .3, .3)), RD, 14); }
+    const ar = a * ap(t, V('res') - .2, .4); region(SH.CYP, BL, ar * .8); region(SH.CYN, RD, ar * pulse);
+    bigNum('36%', H * .2, 150, ar * (1 - ap(t, V('trnc') - .3, .3)), RD, 'острова под контролем Турции');
+    pill('Турецкая Республика Северного Кипра', W / 2, H * .17, 36, a * ap(t, V('trnc') - .2, .3) * (1 - ap(t, V('only') - .3, .3)), { line: RD });
+    pill('признаёт только Турция', W / 2, H * .17, 50, a * ap(t, V('only') - .2, .3), { line: RD }); flag('tr', ...P(...C2), 70, a * ap(t, V('only') - .2, .3), 1, t); }
+  // 8. UN buffer zone + recap
+  { const a = A('un', 'cta', .3); const ag = ap(t, V('buf') - .3, .4);
+    region(SH.CYP, BL, a * .8); region(SH.CYN, RD, a * .8); region(SH.CNM, GN, a * ag * pulse, { fill: .9, lw: 6, blur: 30 });
+    flag('un', ...P(33.36, 35.45), 80, a * ap(t, V('mir') - .3, .3), 1, t);
+    head('Зелёная линия', a * ap(t, V('green') - .2, .3) * (1 - ap(t, V('recap') - .3, .3)), GN, H * .16, 86); pill('≈ 4% острова', W / 2, H * .26, 46, a * ap(t, V('p4') - .2, .3) * (1 - ap(t, V('recap') - .3, .3)), { line: GN });
+    const r = ap(t, V('recap') - .2, .4); region(SH.ESB, OR, a * r, { fill: .9, lw: 4 }); region(SH.WSB, OR, a * r, { fill: .9, lw: 4 });
+    const lines = [['1  Республика Кипр', BL], ['2  Северный Кипр', RD], ['3  буферная зона ООН', GN], ['4  базы Британии', OR]];
+    lines.forEach(([s, c], i) => pill(s, W / 2, H * .13 + i * 92, 40, a * ap(t, V('recap') + i * .35, .3), { line: c }));
+    num(1, ...C1, a * r, BL); num(2, ...C2, a * r, RD); num(3, 33.15, 35.33, a * r, GN); num(4, 33.85, 34.8, a * r, OR); num(4, 32.85, 34.42, a * r, OR); }
+  tail(t);
+}
+window.ready = boot(['world', 'europe', 'med', 'cyprus']);
+</script></body></html>

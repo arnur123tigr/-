@@ -1,0 +1,140 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{width:540px;height:960px;display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script src="engine.js"></script>
+<script>
+// «Почему Дания владеет Гренландией» — RU remake, voice Microsoft Svetlana. Times = voice beats (beats.json) + OFF.
+const OFF = .3;
+let B = {}, SH = null, CAPS = [], END = 90;
+const V = k => B[k] + OFF;
+TEX.push({ k: 'world', l0: -180, l1: 180, b0: -90, b1: 90 });
+TEX.push({ k: 'natl', l0: -75, l1: 30, b0: 54, b1: 84, minppd: 10 });
+TEX.push({ k: 'scand', l0: 4, l1: 32, b0: 53, b1: 71, minppd: 30 });
+TEX.push({ k: 'grlsw', l0: -54, l1: -40, b0: 59, b1: 65.5, minppd: 40 });
+</script>
+<script src="helpers.js"></script>
+<script src="lib.js"></script>
+<script>
+const GE = [-41, 73.5], DKP = [9.5, 56], CPH = [12.57, 55.68], OSLO = [10.75, 59.9], STO = [18.07, 59.33], SWC = [15.5, 62.5], NOC = [9, 61.5];
+const RED = '#E8443A', BLUE = '#3D8BFF', GRN = '#3DDC84', NORC = '#FF6B6B';
+function buildCam() {
+  const k = [
+    [0, 12, 54, 60], [V('dk') - .2, 12, 55.5, 70], [V('big') - .3, -14, 63, 30],
+    [V('vik') - .4, -14, 63, 30], [V('ppl'), -38, 70, 34], [V('land') - .3, -36, 64, 38],
+    [V('L3') - .3, -47.5, 61.4, 140, 'l'], [V('E5') + .2, -46.5, 61.4, 160, 'l'],
+    [V('work') - .2, -30, 63, 34], [V('E7') + .1, -30, 63, 34],
+    [V('later'), -18, 64, 28], [V('kal') - .3, -10, 63, 28], [V('main') - .3, 8, 60, 52], [V('E9') + .1, 12, 61, 52],
+    [V('nap'), 5, 61, 48], [V('keep') - .3, -15, 64, 28], [V('isl') - .3, -20, 64, 30], [V('grl') - .2, -30, 66, 30], [V('L13') - .2, -22, 64, 27], [V('vend') + 3, -22, 64, 26, 'l']];
+  window.CK = k;
+}
+function render(t) {
+  CAM = camAt(CK, t);
+  drawMap(.12);
+  vignette(.55);
+  borders(SH.borders, .35);
+  const A = (a, b, f = .3) => win(t, V(a), V(b), f);
+  const pulse = .85 + .15 * Math.sin(t * 5);
+  const viking = A('L3', 'work', .35);   // close-up scene on the coast
+  // ---------- 1. hook ----------
+  { const a = A('0', 'vik', .3);
+    region(SH.DNK, RED, a * ap(t, V('dk') - .3, .4) * pulse);
+    region(SH.GRL, RED, a * ap(t, V('big') - .3, .5) * pulse, { fill: .5 });
+    const [dx, dy] = P(...DKP); pill('Дания', dx + 10, dy - 70, 44, a * ap(t, V('dk') - .2, .3), { line: RED });
+    const [gx, gy] = P(-41, 70); pill('Гренландия', gx, gy + 60, 50, a * ap(t, V('big'), .3), { line: RED });
+    dashedPath([DKP, [-10, 63], [-36, 66]], ap(t, V('big') + .2, .9), a * .9);
+    head('Самый большой остров', a * ap(t, V('big'), .3), RED, H * .16, 82);
+    bigNum('2 166 000 км²', H * .72, 110, a * ap(t, V('big') + .8, .3), '#fff', 'в 50 раз больше Дании'); }
+  // Greenland eyes: L1
+  { const a = A('L1', 'vik', .25); region(SH.GRL, RED, a * .8); const [x, y] = P(...GE); eyes(x, y, 1.1, a, t, { brow: 1, look: [.6, .2], mouth: 'flat' }); bubble('Да, мне тоже\nинтересно', x, y - 80, a, { dx: 20, dy: -40 }); }
+  // ---------- 2. Inuit + Vikings ----------
+  { const a = A('vik', 'L3', .3);
+    head('Всё началось с викингов', a * (1 - ap(t, V('ppl') - .3, .3)), BR.acc, H * .15, 80);
+    // Inuit from Canada into the north
+    const ai = a * ap(t, V('ppl') - .1, .4);
+    const route = [[-95, 68], [-80, 72], [-70, 77], [-60, 79.5], [-45, 81]];
+    dashedPath(route, ap(t, V('can') - .3, 1.6), ai, '#9fe1ff');
+    for (const [k, c] of [[0, [-60, 79]], [1, [-48, 80.5]], [2, [-40, 79.5]], [3, [-55, 77]]]) { const [x, y] = P(...c); pawn(x, y, .6, ai * ap(t, V('north') - 1.4 + k * .2, .3), t, 'person', { col: '#7a4a2a' }); }
+    const [cx, cy] = P(-92, 66); pill('Канада', cx, cy, 40, ai * ap(t, V('can') - .2, .3), { line: '#9fe1ff' });
+    yearTag('≈ 2500 лет до н. э.', W / 2, H * .64, ai * (1 - ap(t, V('land') - .3, .3)), 76);
+    // Viking ship from Norway via Iceland to the SW coast
+    const av = a * ap(t, V('land') - .3, .4);
+    const vr = [[5, 61], [-10, 63.5], [-22, 64.5], [-36, 63], [-46, 61.2]];
+    dashedPath(vr, ap(t, V('land') - .2, 1.6), av, BR.acc);
+    const [sx, sy, fl] = moveAlong(vr, eout(ap(t, V('land') - .2, 1.8))); ship(sx, sy, .6, av, t, { flip: true });
+    yearTag('985 год', W / 2, H * .17, av, 110);
+    const [lx, ly] = P(-46, 61.2); pill('юго-запад', lx + 60, ly + 70, 40, av * ap(t, V('sw'), .3), { line: BR.acc }); }
+  // ---------- 3. the vikings name the island ----------
+  { const a = viking;
+    if (a > 0) { snow(t, a * .9, 160);
+      ctx.save(); ctx.globalAlpha = a * .25; ctx.fillStyle = '#cfe8ff'; ctx.fillRect(0, 0, W, H); ctx.restore();
+      ship(W * .78, H * .42, 1.2, a, t, { flip: true });
+      pawn(W * .33, H * .66, 1.55, a, t, 'viking', { talk: t > V('L3') && t < V('E3') || t > V('L5') && t < V('E5'), face: t < V('L3') + 1.6 ? 'sad' : undefined, col: '#5a6b3a' });
+      pawn(W * .68, H * .68, 1.45, a, t, 'viking', { talk: t > V('L4') && t < V('E4'), flip: true, col: '#7a4b2b' });
+      bubble('Ого, ледяной холод!', W * .33, H * .45, win(t, V('L3'), V('L3') + 1.9, .2), { dx: -40, dy: -40 });
+      bubble('Назовём его\nГренландия!', W * .33, H * .45, win(t, V('L3') + 1.9, V('E3') + .1, .2), { dx: -40, dy: -40 });
+      bubble('Зелёная земля?\nЗачем?', W * .68, H * .47, win(t, V('L4'), V('E4') + .2, .2), { dx: -280, dy: -40 });
+      bubble('Маркетинг.', W * .33, H * .45, win(t, V('L5') - .05, V('L6') + .4, .2), { dx: -40, dy: -40, size: 56 });
+      signpost('Гренландия', W * .52, H * .78, 1.2, ap(t, V('L3') + 2.3, .4) * a, GRN); } }
+  // ---------- 4. settlers arrive ----------
+  { const a = A('work', 'later', .3);
+    region(SH.GRL, GRN, a * .45 * pulse, { fill: .25 });
+    const [x, y] = P(-41, 70); signpost('Гренландия', x, y + 40, .9, a, GRN);
+    for (let k = 0; k < 3; k++) { const r = [[8 - k * 2, 60 + k], [-12, 63], [-30, 63], [-44, 61.5]]; const [sx, sy] = moveAlong(r, eout(ap(t, V('new') - .6 + k * .5, 2.2))); ship(sx, sy, .45, a * ap(t, V('work') + k * .4, .3), t, { flip: true, kind: 'viking' }); }
+    const as = A('L7', 'later', .2); const [px, py] = P(-45, 61.5); pawn(px + 120, py - 30, .7, as, t, 'viking', { col: '#3b5a7a', face: 'angry', talk: t < V('E7') });
+    bubble('Стоп, меня что,\nобманули?', px + 120, py - 190, as, { dx: -80, dy: -30 }); }
+  // ---------- 5. Norwegian crown ----------
+  { const a = A('later', 'kal', .3);
+    region(SH.NOR, NORC, a * ap(t, V('norw') - .2, .4) * pulse); region(SH.GRL, NORC, a * ap(t, V('norw') + .3, .5) * pulse, { fill: .45 });
+    region(SH.ISL, NORC, a * ap(t, V('norw') + .5, .5) * .8);
+    const [nx, ny] = P(...NOC); flag('no', nx, ny - 40, 90, a * ap(t, V('norw') - .1, .3));
+    const [gx, gy] = P(-41, 72); flag('no', gx, gy, 110, a * ap(t, V('norw') + .5, .3));
+    yearTag('XIII век', W / 2, H * .17, a * ap(t, V('c13') - .2, .3), 110); pill('Гренландия под короной Норвегии', W / 2, H * .27, 40, a * ap(t, V('c13') + .5, .3), { line: NORC }); }
+  // ---------- 6. Kalmar union ----------
+  { const a = A('kal', 'nap', .3); const au = a * ap(t, V('uni') - .3, .4);
+    const sweOut = ap(t, V('L9'), .4);
+    region(SH.DNK, BR.acc, au * pulse); region(SH.NOR, BR.acc, au * pulse); region(SH.SWE, BR.acc, au * (1 - sweOut) * pulse); region(SH.SWE, BLUE, au * sweOut * pulse);
+    region(SH.GRL, BR.acc, au * .7, { fill: .35 }); region(SH.ISL, BR.acc, au * .7);
+    yearTag('1397', W / 2, H * .16, a * ap(t, V('kal'), .3) * (1 - ap(t, V('main') - .3, .3)), 130);
+    head('Кальмарская уния', a * ap(t, V('uni'), .3) * (1 - ap(t, V('main') - .3, .3)), BR.acc, H * .27, 72);
+    const [kx, ky] = P(14, 61); const cr = au * (1 - ap(t, V('main'), .3));
+    ctx.save(); ctx.globalAlpha = cr; ctx.translate(kx, ky - 40); ctx.scale(2, 2); ctx.beginPath(); ctx.moveTo(-34, 14); ctx.lineTo(-38, -16); ctx.lineTo(-17, 0); ctx.lineTo(0, -24); ctx.lineTo(17, 0); ctx.lineTo(38, -16); ctx.lineTo(34, 14); ctx.closePath(); ctx.fillStyle = BR.acc; ctx.shadowColor = BR.acc; ctx.shadowBlur = 20; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#1a1a1a'; ctx.stroke(); ctx.restore();
+    const am = a * ap(t, V('main') - .2, .3);
+    const [cx, cy] = P(...CPH); dot(...CPH, am, RED); pill('Копенгаген', cx + 150, cy + 40, 40, am * ap(t, V('cph') - .3, .3), { line: RED });
+    const [dx, dy] = P(10, 57.5); flag('dk', dx - 70, dy - 50, 90, am);
+    head('Главная — Дания', am * (1 - ap(t, V('swe'), .3)), RED, H * .16, 80);
+    const asw = a * ap(t, V('swe') - .1, .3); const [sx, sy] = P(...SWC); eyes(sx, sy, .8, asw, t, { brow: -1, mouth: sweOut > 0 ? 'flat' : 'sad', look: [-.6, .3] });
+    bubble('Я ухожу.', sx, sy - 60, A('L9', 'nap', .2), { dx: 30, dy: -40, size: 52 }); }
+  // ---------- 7. Napoleonic wars, Norway goes to Sweden ----------
+  { const a = A('nap', 'isl', .3);
+    const split = ap(t, V('fall') - .2, .4), toSwe = ap(t, V('no2') - .1, .6);
+    region(SH.DNK, RED, a * pulse); region(SH.SWE, BLUE, a * .9);
+    region(SH.NOR, BR.acc, a * (1 - split) * pulse); region(SH.NOR, NORC, a * split * (1 - toSwe)); region(SH.NOR, BLUE, a * toSwe * pulse);
+    const keep = ap(t, V('keep') - .1, .5);
+    region(SH.GRL, BR.acc, a * (1 - keep) * .6, { fill: .3 }); region(SH.ISL, BR.acc, a * (1 - keep) * .6);
+    region(SH.GRL, RED, a * keep * pulse, { fill: .45 }); region(SH.ISL, RED, a * keep * pulse); region(SH.FRO, RED, a * keep, { lw: 6, blur: 30 });
+    yearTag('1814', W / 2, H * .16, a * ap(t, V('nap') - .1, .3) * (1 - ap(t, V('L11') - .3, .3)), 130);
+    pill('после Наполеоновских войн', W / 2, H * .25, 42, a * ap(t, V('nap') + .3, .3) * (1 - ap(t, V('L11') - .3, .3)), { line: BR.acc });
+    const [nx, ny] = P(...NOC); eyes(nx, ny, .75, A('L11', 'keep', .25), t, { brow: 1, mouth: 'smile', look: [-.8, -.2] });
+    bubble('Гренландия ведь\nуходит со мной, да?', nx, ny - 60, A('L11', 'E11', .2), { dx: -320, dy: -40 });
+    pill('Вообще-то нет', W / 2, H * .17, 60, A('L12', 'no2', .2), { line: RED, col: '#fff' });
+    const [fx, fy] = P(-7, 62); pill('Фарерские о-ва', fx + 30, fy + 70, 36, a * keep, { line: RED });
+    const [ix, iy] = P(-19, 65); pill('Исландия', ix, iy - 70, 38, a * keep, { line: RED });
+    head('Дания оставила себе', a * ap(t, V('keep') - .2, .3), RED, H * .16, 76); }
+  // ---------- 8. independence / self-rule / autonomy ----------
+  { const a = A('isl', 'cta', .3);
+    region(SH.DNK, RED, a * pulse);
+    const ai = ap(t, V('isl') - .1, .4), af = ap(t, V('fro') - .1, .4), ag = ap(t, V('grl') - .1, .5);
+    region(SH.ISL, RED, a * (1 - ai)); region(SH.ISL, '#4FA8FF', a * ai * pulse);
+    region(SH.FRO, RED, a * (1 - af * .5), { lw: 6 }); region(SH.FRO, '#B07CFF', a * af, { lw: 6, blur: 30 });
+    region(SH.GRL, RED, a * (1 - ag) * .8, { fill: .4 }); region(SH.GRL, GRN, a * ag * pulse, { fill: .4 });
+    const [ix, iy] = P(-19, 65); pill('Исландия · 1944', ix, iy - 70, 38, a * ai, { line: '#4FA8FF' });
+    const [fx, fy] = P(-7, 62); pill('Фареры · 1948', fx + 30, fy + 70, 36, a * af, { line: '#B07CFF' });
+    const [gx, gy] = P(-41, 70); pill('автономия · 1979', gx, gy + 40, 40, a * ag * (1 - ap(t, V('right') + .2, .3)), { line: GRN });
+    pill('право на независимость · 2009', gx + 40, gy + 40, 36, a * ap(t, V('right'), .3) * (1 - ap(t, V('L13') - .2, .3)), { line: GRN });
+    const ae = A('L13', 'cta', .25); const [ex, ey] = P(...GE); eyes(ex, ey, 1.1, ae, t, { brow: 1, mouth: 'sad', look: [.7, .4] });
+    bubble('То есть все ушли, а я\nвсё ещё застряла с тобой?', ex, ey - 80, A('L13', 'cta', .2), { dx: -100, dy: -40, size: 42 });
+    const [dx, dy] = P(...DKP); eyes(dx, dy, .7, A('L13', 'cta', .25), t, { mouth: 'smile', look: [-.8, -.4] });
+    bubble('Ага.', dx, dy - 50, A('L14', 'cta', .15), { dx: -120, dy: -30, size: 56 }); }
+  tail(t);
+}
+window.ready = boot(['world', 'natl', 'scand', 'grlsw']);
+</script></body></html>
