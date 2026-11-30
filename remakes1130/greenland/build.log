@@ -1,0 +1,15 @@
+sfx + music ok 92.64
+mix_ru.wav: -14.0 LUFS, peak -1.5 dBFS, master +4.1 dB | voice gain +3.4 dB, music gain -14.6 dB | while the narrator speaks the voice leads by: median 17.5 dB, 5% worst 6.7 dB, least 1.1 dB (19.6 s, 24.2 s, 61.8 s, 84.2 s); in the speech band: median 20.3 dB, 5% worst 4.7 dB, least -7.4 dB
+mix_ru_no_music.wav: -14.0 LUFS, peak -1.5 dBFS, master +4.0 dB | voice gain +3.4 dB | while the narrator speaks the voice leads by: median 123.7 dB, 5% worst 8.4 dB, least 3.4 dB (55.0 s, 61.8 s, 75.2 s, 84.2 s); in the speech band: median 59.8 dB, 5% worst 5.7 dB, least -6.8 dB
+frame 0/2779
+frame 300/2779
+frame 600/2779
+frame 900/2779
+frame 1200/2779
+frame 1500/2779
+frame 1800/2779
+frame 2100/2779
+frame 2400/2779
+frame 2700/2779
+done out/ru/video_silent.mp4 92.64s
+built out/greenland_ru.mp4

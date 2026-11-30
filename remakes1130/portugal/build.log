@@ -1,0 +1,14 @@
+sfx + music ok 83.4
+mix_ru.wav: -14.0 LUFS, peak -1.5 dBFS, master +4.1 dB | voice gain +4.0 dB, music gain -14.6 dB | while the narrator speaks the voice leads by: median 18.2 dB, 5% worst 8.1 dB, least 1.6 dB (17.0 s, 57.4 s, 59.4 s, 73.2 s); in the speech band: median 20.9 dB, 5% worst 5.7 dB, least -0.5 dB
+mix_ru_no_music.wav: -14.0 LUFS, peak -1.5 dBFS, master +4.0 dB | voice gain +4.0 dB | while the narrator speaks the voice leads by: median 125.2 dB, 5% worst 10.8 dB, least 3.8 dB (23.8 s, 57.4 s, 59.4 s, 73.2 s); in the speech band: median 61.8 dB, 5% worst 6.9 dB, least -0.3 dB
+frame 0/2502
+frame 300/2502
+frame 600/2502
+frame 900/2502
+frame 1200/2502
+frame 1500/2502
+frame 1800/2502
+frame 2100/2502
+frame 2400/2502
+done out/ru/video_silent.mp4 83.4s
+built out/portugal_ru.mp4

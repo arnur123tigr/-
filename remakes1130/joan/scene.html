@@ -1,0 +1,115 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{width:540px;height:960px;display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script src="engine.js"></script>
+<script>
+// «Жанна д'Арк и Столетняя война» — RU remake, voice Microsoft Svetlana.
+const OFF = .3;
+let B = {}, SH = null, CAPS = [], END = 100;
+const V = k => B[k] + OFF;
+TEX.push({ k: 'world', l0: -180, l1: 180, b0: -90, b1: 90 });
+TEX.push({ k: 'europe', l0: -12, l1: 22, b0: 34, b1: 60, minppd: 14 });
+TEX.push({ k: 'france', l0: -5.5, l1: 9, b0: 42, b1: 51.5, minppd: 45 });
+</script>
+<script src="helpers.js"></script>
+<script src="lib.js"></script>
+<script>
+const ENC = '#E8302F', FRC = '#2F5BFF', DOM = [5.68, 48.44], ORL = [1.91, 47.9], REI = [4.03, 49.26], ROU = [1.1, 49.44], COMP = [2.83, 49.42], LON = [-0.13, 51.5], PARIS = [2.35, 48.86];
+function buildCam() {
+  window.CK = [[0, -0.5, 50, 52], [V('y1337') - .3, -0.5, 50.5, 50], [V('kn') - .3, 1.6, 49.6, 120], [V('dec') - .3, 0.5, 48.5, 58], [V('app') - .2, 3.5, 48.3, 70], [V('peas') - .2, 5.68, 47.8, 150],
+    [V('give') + .3, 5.68, 47.8, 150], [V('orl') - .5, 2.5, 48.4, 90], [V('hope') + .2, 2.2, 48.7, 70], [V('cap') - .2, 1.8, 49.0, 90], [V('nb') - .3, 0, 49.5, 52], [V('vend') + 3, 0, 49.5, 50, 'l']];
+}
+function render(t) {
+  CAM = camAt(CK, t);
+  drawMap(.12);
+  vignette(.55);
+  borders(SH.borders, .35);
+  const A = (a, b, f = .3) => win(t, V(a), V(b), f);
+  const pulse = .86 + .14 * Math.sin(t * 5);
+  // 1. hook: two countries at war
+  { const a = A('0', 'y1337', .3);
+    region(SH.GBR, ENC, a * pulse); region(SH.FRA, FRC, a * pulse);
+    const [ex, ey] = P(-1.5, 51.6), [fx, fy] = P(1.5, 49.6);
+    pawn(ex, ey, .8, a * (1 - ap(t, V('she') - .3, .3)), t, 'knight', { flag: 'en', sword: 1, swing: 1 }); pawn(fx, fy, .8, a * (1 - ap(t, V('she') - .3, .3)), t, 'knight', { flag: 'fr', sword: 1, swing: 1, flip: true });
+    bigNum('116 лет', H * .17, 130, a * ap(t, V('two') + .4, .3) * (1 - ap(t, V('she') - .3, .3)), BR.acc, '1337 – 1453');
+    const aj = a * ap(t, V('she') - .2, .3); const [jx, jy] = P(1.5, 48.6); pawn(jx, jy + 150, 1.4, aj, t, 'joan', { banner: 1, flag: 'fl' });
+    head('Пока не появилась она', aj * (1 - ap(t, V('bad') - .3, .3)), BR.acc, H * .16, 76);
+    pill('но её история закончилась плохо', W / 2, H * .16, 40, a * ap(t, V('bad') - .2, .3), { line: ENC }); }
+  // 2. 1337: the English king's idea
+  { const a = A('y1337', 'kn', .3);
+    region(SH.ENG, ENC, a * ap(t, V('king') - .3, .3) * pulse); region(SH.FRA, FRC, a * ap(t, V('L3') - .3, .3) * pulse);
+    yearTag('1337', W / 2, H * .15, a * (1 - ap(t, V('war') - .3, .3)), 140);
+    const [kx, ky] = P(-1.6, 52.3); pawn(kx, ky, .95, a * ap(t, V('king') - .2, .3), t, 'king', { flag: 'en', talk: t > V('L2') && t < V('E2') });
+    bubble('А почему бы мне не стать\nещё и королём Франции?', kx, ky - 220, A('L2', 'war', .2), { dx: -40, dy: -10, size: 40 });
+    const [fx, fy] = P(2.4, 47.3); pawn(fx, fy, .9, a * ap(t, V('L3') - .3, .3), t, 'king', { flag: 'fl', face: 'angry', talk: t > V('L3') && t < V('E3') + .2 });
+    bubble('Нет.', fx, fy - 210, A('L3', 'kn', .15), { dx: -120, dy: -10, size: 60 });
+    head('Столетняя война', a * ap(t, V('war') - .2, .3), ENC, H * .15, 86); }
+  // 3. knights vs longbows
+  { const a = A('kn', 'dec', .3);
+    if (a > 0) { ctx.save(); ctx.globalAlpha = a * .35; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    const run = eout(ap(t, V('kn'), 3.5));
+    for (let i = 0; i < 6; i++) { const r = Math.floor(i / 3), c = i % 3; pawn(W * (1.05 - run * .45) + c * 110 + r * 55, H * .52 + r * 110, .75, a, t + i, 'knight', { flag: 'fl', sword: 1, flip: true, face: t > V('bow') + .6 ? 'sad' : undefined }); }
+    const ab = a * ap(t, V('bow') - .3, .3);
+    for (let i = 0; i < 4; i++) pawn(W * .14 + (i % 2) * 70, H * .5 + i * 70, .62, ab, t + i, 'archer', { flag: 'en', bow: 1 });
+    if (ab > 0) for (let k = 0; k < 10; k++) { const ph = (t * 1.6 + k / 10) % 1; const x0 = W * .2, y0 = H * .5 + (k % 4) * 70, x1 = W * .62 + (k % 3) * 90, y1 = H * .55 + (k % 2) * 100;
+      const x = lerp(x0, x1, ph), y = lerp(y0, y1, ph) - Math.sin(ph * Math.PI) * 260; const dx = x1 - x0, dy = (y1 - y0) - Math.cos(ph * Math.PI) * 260 * Math.PI; const an = Math.atan2(dy, dx);
+      ctx.save(); ctx.globalAlpha = ab; ctx.translate(x, y); ctx.rotate(an); ctx.strokeStyle = '#3b2a1a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-34, 0); ctx.lineTo(10, 0); ctx.stroke(); ctx.fillStyle = '#ddd'; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(8, -6); ctx.lineTo(8, 6); ctx.fill(); ctx.restore(); }
+    head('Рыцари в сияющих доспехах', a * (1 - ap(t, V('bow') - .3, .3)), FRC, H * .16, 70);
+    head('Английский длинный лук', ab, ENC, H * .16, 74); }
+  // 4. decades pass: chaos
+  { const a = A('dec', 'app', .3);
+    region(SH.ENG, ENC, a * pulse); region(SH.ENGFR, ENC, a * ap(t, V('dec') + .3, .5) * pulse); region(SH.FRFREE, FRC, a * .85);
+    head('Франция в хаосе', a * ap(t, V('chaos') - .2, .3) * (1 - ap(t, V('end') - .3, .3)), ENC, H * .16, 82);
+    const [kx, ky] = P(2.6, 46.6); pawn(kx, ky, .8, a * ap(t, V('weak') - .3, .3), t, 'king', { flag: 'fl', face: 'sad' });
+    pill('король слаб', kx, ky + 50, 38, a * ap(t, V('weak') - .1, .3), { line: '#fff' });
+    const [nx, ny] = P(0.5, 45.2); pawn(nx - 60, ny, .6, a * ap(t, V('nob') - .2, .3), t, 'knight', { sword: 1, swing: 1 }); pawn(nx + 60, ny, .6, a * ap(t, V('nob') - .1, .3), t + 1, 'knight', { sword: 1, swing: 1, flip: true });
+    pill('знать воюет между собой', nx, ny + 50, 36, a * ap(t, V('nob'), .3), { line: '#fff' });
+    stamp('КОНЕЦ?', W / 2, H * .3, a * ap(t, V('end') - .1, .3), -.15); }
+  // 5. Joan appears in Domrémy
+  { const a = A('app', 'give', .3);
+    region(SH.ENGFR, ENC, a * .5, { fill: .3 }); region(SH.FRFREE, FRC, a * .4, { fill: .2 });
+    dot(...DOM, a, BR.acc); const [dx, dy] = P(...DOM); pill('Домреми', dx + 120, dy - 40, 44, a * ap(t, V('dom') - .3, .3), { line: BR.acc });
+    if (a > 0) { ctx.save(); ctx.globalAlpha = a * ap(t, V('peas') - .3, .4) * .4; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    const ap_ = a * ap(t, V('peas') - .3, .3); pawn(W / 2, H * .7, 2.0, ap_, t, 'peasant', { col: '#8a6a45', talk: t > V('L6') && t < V('E6') });
+    head('Жанна д’Арк', a * ap(t, V('joan') - .2, .3), BR.acc, H * .15, 96);
+    pill('ни знатной крови', W / 2, H * .25, 44, a * ap(t, V('blood') - .2, .3) * (1 - ap(t, V('L6') - .3, .3)), { line: ENC });
+    pill('ни армии', W / 2, H * .25 + 96, 44, a * ap(t, V('arm') - .2, .3) * (1 - ap(t, V('L6') - .3, .3)), { line: ENC });
+    bubble('Мне было сказано свыше,\nчто я должна спасти Францию', W / 2, H * .42, A('L6', 'give', .2), { dx: -330, dy: -20, size: 40 }); }
+  // 6. armour, banner, army, Orléans, Loire, coronation
+  { const a = A('give', 'L8', .3);
+    region(SH.ENGFR, ENC, a * pulse * (1 - ap(t, V('win'), 1.2) * .5)); region(SH.FRFREE, FRC, a * pulse);
+    const aj = a * (1 - ap(t, V('orl') - .5, .3)); if (aj > 0) { ctx.save(); ctx.globalAlpha = aj * .35; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    pawn(W / 2, H * .7, 1.9, aj, t, 'joan', { banner: t > V('banner') - .4, flag: 'fl' });
+    pill('доспехи · конь · знамя', W / 2, H * .2, 46, aj * ap(t, V('give') + .2, .3), { line: BR.acc });
+    for (let i = 0; i < 4; i++) pawn(W * (.15 + i * .23), H * .86 + (i % 2) * 20, .7, aj * ap(t, V('sold') - .2 + i * .1, .3), t + i, 'knight', { flag: 'fl', sword: 1 });
+    const ao = a * ap(t, V('orl') - .3, .3); const [ox, oy] = P(...ORL); const lift = ap(t, V('orl') + .6, .6);
+    ctx.save(); ctx.globalAlpha = ao; ctx.strokeStyle = lift > .5 ? FRC : ENC; ctx.lineWidth = 10; ctx.setLineDash([24, 16]); ctx.lineDashOffset = -t * 60; ctx.beginPath(); ctx.arc(ox, oy, 90 + lift * 160, 0, 7); ctx.globalAlpha = ao * (1 - lift * .8); ctx.stroke(); ctx.restore();
+    dot(...ORL, ao, BR.acc); pill('Орлеан · 1429', ox, oy + 70, 42, ao, { line: BR.acc });
+    pawn(ox - 120, oy - 20, .6, ao, t, 'joan', { banner: 1, flag: 'fl' });
+    pill('ранена', ox - 120, oy - 260, 40, a * win(t, V('wound') - .2, V('win') - .1, .2), { line: ENC });
+    const aw = a * ap(t, V('win') - .2, .3); for (let k = 0; k < 4; k++) { const [sx, sy] = P(1.0 + k * .7, 47.3 + (k % 2) * .3); star(sx, sy, 22, aw * ap(t, V('win') + k * .3, .3)); }
+    const ac = a * ap(t, V('cor') - .1, .3); const [rx, ry] = P(...REI); dot(...REI, ac, BR.acc); pill('Реймс · Карл VII', rx + 40, ry - 60, 40, ac, { line: BR.acc });
+    ctx.save(); ctx.globalAlpha = ac; ctx.translate(rx, ry - 150); ctx.scale(1.6, 1.6); ctx.beginPath(); ctx.moveTo(-34, 14); ctx.lineTo(-38, -16); ctx.lineTo(-17, 0); ctx.lineTo(0, -24); ctx.lineTo(17, 0); ctx.lineTo(38, -16); ctx.lineTo(34, 14); ctx.closePath(); ctx.fillStyle = BR.acc; ctx.shadowColor = BR.acc; ctx.shadowBlur = 24; ctx.fill(); ctx.restore();
+    head('Надежда вернулась', a * ap(t, V('hope') - .3, .3), FRC, H * .16, 80); }
+  // 7. captured, tried, burned
+  { const a = A('L8', 'nb', .3);
+    region(SH.ENGFR, ENC, a * .7); region(SH.FRFREE, FRC, a * .7);
+    const [ex, ey] = P(-0.5, 50.3); pawn(ex, ey, .9, A('L8', 'court', .25), t, 'king', { flag: 'en', face: 'angry', talk: t < V('E8') });
+    bubble('С этой девчонкой надо\nчто-то делать', ex, ey - 220, A('L8', 'cap', .2), { dx: -60, dy: -10, size: 42 });
+    const ac = a * ap(t, V('cap') - .2, .3); dot(...COMP, ac, ENC); const [cx, cy] = P(...COMP); pill('плен · 1430', cx + 60, cy + 70, 40, ac * (1 - ap(t, V('court') - .3, .3)), { line: ENC });
+    const at = A('court', 'nb', .3); if (at > 0) { ctx.save(); ctx.globalAlpha = at * .5; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    pawn(W * .72, H * .62, 1.3, at * (1 - ap(t, V('burn') + .6, .3)), t, 'judge', { talk: t > V('L10') && t < V('E10') });
+    pawn(W * .3, H * .74, 1.4, at, t, 'joan', { face: 'sad', fire: t > V('burn') });
+    const lines = ['мужская одежда', 'слышит голоса', 'тёмные силы']; lines.forEach((s, i) => pill(s, W * .62, H * .2 + i * 96, 42, at * ap(t, V('L10') + 1.2 + i * 1.6, .3) * (1 - ap(t, V('sent') - .2, .3)), { line: ENC }));
+    stamp('СЖЕЧЬ', W / 2, H * .3, at * ap(t, V('burn') - .2, .3), -.12);
+    pill('Руан · 1431', W * .3, H * .79, 40, at * ap(t, V('burn'), .3), { line: ENC }); }
+  // 8. hope did not burn
+  { const a = A('nb', 'cta', .3); const k = ap(t, V('lands') - .2, 1.2);
+    region(SH.ENG, ENC, a * pulse); region(SH.ENGFR, ENC, a * (1 - k)); region(SH.ENGFR, FRC, a * k * pulse); region(SH.FRFREE, FRC, a * pulse);
+    head('Надежда не сгорела', a * (1 - ap(t, V('nine') - .3, .3)), BR.acc, H * .16, 80);
+    bigNum('19 лет', H * .17, 140, a * ap(t, V('nine') - .2, .3) * (1 - ap(t, V('lands') - .3, .3)), BR.acc, 'символ сопротивления');
+    yearTag('1453', W / 2, H * .16, a * ap(t, V('won') - .3, .3), 140); pill('Франция победила', W / 2, H * .26, 46, a * ap(t, V('won'), .3), { line: FRC });
+    const [jx, jy] = P(2, 47); pawn(jx, jy + 120, 1.1, a * ap(t, V('sym') - .4, .3), t, 'joan', { banner: 1, flag: 'fl' }); }
+  tail(t);
+}
+window.ready = boot(['world', 'europe', 'france']);
+</script></body></html>
