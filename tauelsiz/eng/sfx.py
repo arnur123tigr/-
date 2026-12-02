@@ -28,7 +28,7 @@ add(s, S(IX['teaser']), riser(1.6, 150, 1000), .1); add(s, S(IX['next']) - .3, b
 add(s, S(IX['fin']), pop(), .25); add(s, S(IX['fin']) + .2, whoosh(.6, 300, 2600), .25)
 add(s, END0 - .2, whoosh(.6, 240, 2200), .25); add(s, END0 + .05, boom(52, 1.6, 2.6), .3)
 for i, f in enumerate((587, 880, 1175)): add(s, END0 + .3 + i * .07, chime(f, 1.5), .14)
-WT = lambda i, j: SG[i]['words'][j]['s']
+WT = lambda i, j: SG[i]['words'][max(0, min(j if j >= 0 else len(SG[i]['words']) + j, len(SG[i]['words']) - 1))]['s']
 X = []
 if __import__('os').path.exists(f'ep/ep{EP}_sfx.py'): exec(open(f'ep/ep{EP}_sfx.py').read())
 for t, kind, g in X:

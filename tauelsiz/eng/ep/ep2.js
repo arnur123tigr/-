@@ -5,6 +5,7 @@ export default {
   build(G) {
     const { ctx, W, H, KK, C, SH, S, E, WT, IX, P, clamp, lerp, seg, ease, easeOut, easeIO, easeBack, ap, win2, txt, line, pill, mapPill, plate, card, rr, glowDot, place,
       dashPts, arrowPath, arrow, camTrack, rgba, hash, territory, town, counter, portrait, stamp, fillR, strokeR, noise1, font } = G;
+    const w = (i, a, b) => WT(i, KK ? a : b);
     const L = KK ? {
       hook: '25 ҚАЗАН', hookSize: 160, title: 'Егемендік', sub: '25.10.1990', cent: 'XX ғ.', month: 'ҚАЗАН',
       rows: [['24.04.1990', 'алғашқы Президент'], ['25.10.1990', 'Егемендік декларациясы'], ['Жер, су, байлық', 'республика меншігі'], ['Эстония', 'бірінші егемендік, 1988']],
@@ -29,7 +30,7 @@ export default {
       TKM: [59, 39.5], ARM: [44.8, 40.2], TJK: [71, 38.7], GEO: [43.5, 42.2], AZE: [47.8, 40.3] };
     // order of the parade: [code, sentence/word time]
     const OTH = ['LTU', 'LVA', 'UZB', 'MDA', 'TKM', 'ARM', 'TJK', 'GEO', 'AZE'];
-    const PAR = [['EST', WT(16, 1)], ['RUS', WT(17, 2)], ['UKR', WT(17, 3)], ['BLR', WT(17, 4)], ...OTH.map((c, i) => [c, S(18) + .2 + i * .35]), ['KAZ', WT(20, 3)], ['KGZ', WT(22, 2)]];
+    const PAR = [['EST', WT(16, 1)], ['RUS', w(17, 2, 1)], ['UKR', w(17, 3, 2)], ['BLR', w(17, 4, 3)], ...OTH.map((c, i) => [c, S(18) + .2 + i * .35]), ['KAZ', WT(20, 3)], ['KGZ', WT(22, 2)]];
     const lit = (T, c) => { const e = PAR.find(p => p[0] === c); return e ? easeOut(seg(T, e[1] - .1, e[1] + .4)) : 0; };
     const count = T => PAR.reduce((n, p) => n + (T >= p[1] ? 1 : 0), 0);
     // ---------------------------------------------------------------- camera
@@ -77,7 +78,7 @@ export default {
         const parts = PAR.map(([cd]) => ({ rings: SH['c_' + cd], col: C.key, a: lit(T, cd), hi: C.keyHi }));
         territory(parts, pa, { glow: .3, rim: .8 });
         PAR.forEach(([cd, t]) => { const k = win2(T, t - .1, t + 1.6, .2, .6) * pa, q = REP[cd] || KZC; if (k > 0) { const p = P(q[0], q[1]); if (p[2]) glowDot(p[0], p[1], 120 * k, C.keyHi, .7 * k); } });
-        [['EST', L.est, WT(16, 1), S(18)], ['RUS', L.rus, WT(17, 2), S(18)], ['UKR', L.ukr, WT(17, 3), S(18)], ['BLR', L.blr, WT(17, 4), S(18)], ['KGZ', L.kgz, WT(22, 2), S(24)]].forEach(([cd, n, t0, t1], j) => {
+        [['EST', L.est, WT(16, 1), S(18)], ['RUS', L.rus, w(17, 2, 1), S(18)], ['UKR', L.ukr, w(17, 3, 2), S(18)], ['BLR', L.blr, w(17, 4, 3), S(18)], ['KGZ', L.kgz, WT(22, 2), S(24)]].forEach(([cd, n, t0, t1], j) => {
           const k = win2(T, t0 - .1, t1, .3, .4) * pa; if (k > 0) mapPill(REP[cd], n, k, { size: 32, color: C.key, dy: j === 1 ? -40 : j === 3 ? 44 : -48 }); });
       }
       // Kazakhstan green when the declaration is adopted, and from then on
@@ -85,7 +86,7 @@ export default {
       territory([{ rings: SH.c_KAZ, col: C.key, a: 1, hi: C.keyHi }], kz * (1 - .55 * pa * (1 - lit(T, 'KAZ'))), { glow: .32, rim: .9 });
       // land, water, riches over Kazakhstan
       const ic = win2(T, S(2) - .1, S(3) + .3, .4, .4);
-      [['land', [62, 50], L.land, WT(2, 4)], ['water', [67.5, 47.3], L.water, WT(2, 5)], ['rich', [73, 49.5], L.rich, WT(2, 6)]].forEach(([k, q, n, t]) => {
+      [['land', [62, 50], L.land, w(2, 4, 5)], ['water', [67.5, 47.3], L.water, w(2, 5, 6)], ['rich', [73, 49.5], L.rich, w(2, 6, 8)]].forEach(([k, q, n, t]) => {
         const a = ic * ap(T, t - .15, .35); if (a <= 0) return; const p = P(q[0], q[1]); if (!p[2]) return; icon(k, p[0], p[1] - 40 * (1 - easeBack(a)), 74, C.key, a); txt(n, p[0], p[1] + 76, { size: 36, weight: 800, alpha: a }); });
       const al = win2(T, S(3) - .1, E(5) + .3, .4, .4); if (al > 0) town(ALM, L.alm, al, C.acc, { size: 34 });
       // red pipes: the riches go to Moscow, and later they are cut
