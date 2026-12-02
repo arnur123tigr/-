@@ -1,0 +1,10 @@
+voices/
+data/
+eng/tex/
+eng/vendor/
+eng/fonts/
+eng/dem.bin
+eng/vo/*.wav
+eng/out/
+eng/tmp/
+eng/*.wav
