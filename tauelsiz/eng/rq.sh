@@ -4,6 +4,7 @@ LANE=$1; N=$2; cd "$(dirname "$0")"; mkdir -p out tmp/ch
 CH=15; k=0
 fin() { E=$1; L=$2; M=$3
   [ -f out/tauelsiz_${E}_${L}.mp4 ] && return
+  rm -rf tmp/ch/lock_${E}_${L}.stale
   for c in $(seq 0 $((M-1))); do [ -f tmp/ch/${E}_${L}_$c.ok ] || return; done
   mkdir tmp/ch/lock_${E}_${L} 2>/dev/null || return
   : > tmp/ch/l_${E}_${L}.txt; for c in $(seq 0 $((M-1))); do echo "file '$PWD/tmp/ch/${E}_${L}_$c.mp4'" >> tmp/ch/l_${E}_${L}.txt; done
