@@ -1,0 +1,95 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{width:540px;height:960px;display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script src="engine.js"></script>
+<script>
+// «Как Мексика потеряла половину территории» — RU remake (2026-12-03 batch 3), voice ElevenLabs Miron.
+const OFF = .3;
+let B = {}, SH = null, CAPS = [], END = 85;
+const V = k => B[k] + OFF;
+TEX.push({ k: 'world', l0: -180, l1: 180, b0: -90, b1: 90 });
+</script>
+<script src="helpers.js"></script>
+<script src="lib.js"></script>
+<script src="tail3.js"></script>
+<script src="extra4.js"></script>
+<script>
+const USC = '#2F6FD6', MXC = '#22B573', TXY = '#F2C230', RED = '#E8443A';
+const TXc = [-99, 31.3], CAc = [-119.6, 37.2], MXCITY = [-99.1, 19.4], DC = [-77, 38.9], CESc = [-113, 37.5], DISc = [-98.7, 27.3], USc = [-92, 40];
+const MAIN = [-101, 31, 20];
+function buildCam() {
+  const k = [[0, -100, 35, 15], [V('lost') - .3, -102, 33, 19], [V('y19') - .1, ...MAIN], [V('polk') - .3, ...MAIN], [V('cal') - .1, -108, 33, 22], [V('ref') + .6, -108, 33, 22],
+    [V('sold') + .1, -99, 28, 30], [V('war') + .6, -99, 28, 30], [V('str') + .3, ...MAIN], [V('half') + .5, -103, 28, 20], [V('vend') + 3, -103, 28, 20, 'l']];
+  k.sort((a, b) => a[0] - b[0]); window.CK = k;
+}
+function render(t) {
+  CAM = camAt(CK, t);
+  const A = (a, b, f = .3) => win(t, V(a), V(b), f);
+  const fl = ap(t, V('y19') - .5, .6);
+  drawMap(.1); flatMap(fl);
+  vignette(.45);
+  if (fl < 1) borders(SH.borders, .35 * (1 - fl));
+  const pulse = .86 + .14 * Math.sin(t * 5);
+  // 1. hook on the satellite map: this land was Mexico's
+  { const a = A('0', 'y19', .3) * (1 - fl);
+    region(SH.LOST, '#3DDC84', a * ap(t, V('lost') - .3, .5) * pulse, { fill: .5 });
+    pill('США', ...P(...USc), 54, a * ap(t, .2, .3), { line: USC });
+    pill('Мексика', ...P(-102, 23.5), 46, a * ap(t, V('lost') + .2, .3), { line: MXC });
+    head('Всё это было Мексикой', a * ap(t, V('lost') - .2, .3), '#3DDC84', H * .17, 74); }
+  // 2..6 on the flat map
+  const af = fl;
+  // base colours that change through the story
+  const tTX = ap(t, V('sett') - .2, .4), tRep = ap(t, V('rep') - .3, .4), tAnn = ap(t, V('ann') - .2, .5), tSell = ap(t, V('sell') - .1, .6);
+  if (af > 0) {
+    solid(SH.EARLY, USC, af * ap(t, V('y19') - .1, .4));
+    solid(SH.ORE, USC, af * ap(t, V('y19') - .1, .4) * .55, { rim: 'rgba(255,255,255,.35)' });
+    const am = af * ap(t, V('indep') - .3, .4);
+    solid(SH.MEX, MXC, am); solid(SH.CES, MXC, am * (1 - tSell)); solid(SH.CES, USC, af * tSell);
+    // Texas: green -> yellow (settlers) -> navy (republic) -> blue (USA)
+    solid(SH.TX, MXC, am * (1 - tTX)); solid(SH.TX, TXY, af * tTX * (1 - tRep)); solid(SH.TX, '#0E2A6B', af * tRep * (1 - tAnn), { glow: tRep * (1 - tAnn) > .5 ? 'rgba(120,170,255,.8)' : undefined }); solid(SH.TX, USC, af * tAnn);
+  }
+  { const a = A('y19', 'slav', .3);
+    yearTag('XIX век', W / 2, H * .16, a * (1 - ap(t, V('indep') - .3, .3)), 120);
+    pill('Соединённые Штаты', ...P(-84, 40), 40, a, { line: USC });
+    const [ux, uy] = P(-88, 38), [wx, wy] = P(-104, 41); straightArrow(ux, uy, wx, wy, eout(ap(t, V('west') - .4, .8)), a * (1 - ap(t, V('indep') - .2, .3)), '#fff', 16);
+    const ai = a * ap(t, V('indep') - .2, .3); flag('mx', ...P(-101, 22), 120, ai, 1, t); pill('Мексика · независима с 1821', W / 2, H * .16, 40, ai * (1 - ap(t, V('rent') - .3, .3)), { line: MXC });
+    const [tx, ty] = P(...TXc); coins(tx + 20, ty + 30, 5, a * ap(t, V('rent') - .2, .6), t, 1);
+    pill('Мексика сдаёт землю', W / 2, H * .16, 42, a * ap(t, V('rent') - .2, .3) * (1 - ap(t, V('sett') - .3, .3)), { line: TXY });
+    for (let k = 0; k < 3; k++) person(tx - 80 + k * 80, ty + 20 - (k % 2) * 50, .55, a * ap(t, V('sett') - .2 + k * .12, .3), '#fff');
+    pill('американские поселенцы', W / 2, H * .16, 42, a * ap(t, V('sett') - .1, .3), { line: TXY }); }
+  { const a = A('slav', 'y9', .3); const [tx, ty] = P(...TXc);
+    pill('рабство', tx, ty - 120, 46, a * (1 - ap(t, V('gov') - .2, .3)), { line: RED });
+    stamp('ЗАПРЕЩЕНО', W / 2, H * .3, a * ap(t, V('ban') - .1, .3) * (1 - ap(t, V('gov') - .2, .3)), -.15);
+    flag('mx', ...P(-101, 22), 120, a * ap(t, V('gov') - .3, .3) * (1 - ap(t, V('y1836') - .3, .3)), 1, t);
+    const ar = a * ap(t, V('rev') - .2, .3) * (1 - ap(t, V('y1836') - .3, .3)); solid(SH.TX, RED, ar * pulse, { glow: 'rgba(255,60,60,.9)', blur: 40 });
+    head('Восстание!', ar * (1 - ap(t, V('win') - .1, .3)), RED, H * .16, 84); head('Поселенцы победили', ar * ap(t, V('win') - .1, .3), TXY, H * .16, 74);
+    const ar2 = a * ap(t, V('y1836') - .2, .3); yearTag('1836', tx, ty - 150, ar2, 110);
+    flag('tx', tx + 10, ty + 40, 110, a * ap(t, V('rep') - .2, .3), 1, t); pill('Республика Техас', W / 2, H * .16, 48, a * ap(t, V('rep') - .1, .3), { line: '#8fb3ff' }); }
+  { const a = A('y9', 'sold', .3); const [tx, ty] = P(...TXc);
+    yearTag('1845', tx, ty - 150, a * (1 - ap(t, V('polk') - .3, .3)), 110); flag('us', tx + 10, ty + 40, 110, a * ap(t, V('ann') - .1, .3) * (1 - ap(t, V('polk') - .3, .3)), 1, t);
+    pill('США присоединили Техас', W / 2, H * .16, 42, a * ap(t, V('ann') - .1, .3) * (1 - ap(t, V('polk') - .3, .3)), { line: USC });
+    const ap0 = a * ap(t, V('polk') - .2, .3); portrait(...P(-95, 41), 90, ap0, { name: 'Джеймс Полк', ring: USC, coat: '#1d1d24', hair: '#bbb' });
+    const ac = a * ap(t, V('cal') - .2, .4); solid(SH.CA, TXY, ac * pulse, { glow: 'rgba(242,194,48,.9)', blur: 36 }); const [cx, cy] = P(...CAc); pill('Калифорния', cx + 40, cy - 40, 44, ac, { line: TXY });
+    const am = a * ap(t, V('m20') - .2, .3); bigNum('$20 млн', H * .2, 130, am, '#3DDC84', 'за Калифорнию и запад');
+    stamp('ОТКАЗ', cx + 140, cy + 170, a * ap(t, V('ref') - .1, .3), -.2); }
+  { const a = A('sold', 'str', .3);
+    hatch(SH.DIS, 'rgba(232,68,58,.85)', a * ap(t, V('disp') - .3, .4), t); solid(SH.DIS, 'rgba(232,68,58,.25)', a * ap(t, V('disp') - .3, .4), { lw: 4, rim: '#fff', blur: 0 });
+    pill('спорная территория', W / 2, H * .16, 44, a * ap(t, V('disp') - .2, .3) * (1 - ap(t, V('atk') - .3, .3)), { line: RED });
+    const [dx, dy] = P(...DISc); for (let k = 0; k < 4; k++) { const m = eout(ap(t, V('sold') - .1 + k * .12, 1.2)); pawn(dx - 60 + k * 45 - (1 - m) * 0, dy - 260 * (1 - m) - 20, .42, a * ap(t, V('sold') - .2 + k * .12, .3), t, 'knight', { flag: 'us' }); }
+    const aa = a * ap(t, V('atk') - .2, .3); const [mx, my] = P(-100.5, 24.5); for (let k = 0; k < 3; k++) straightArrow(mx - 60 + k * 60, my, dx - 40 + k * 40, dy + 50, eout(ap(t, V('atk') - .1 + k * .1, .6)), aa, MXC, 14);
+    flag('mx', mx, my + 70, 90, aa, 1, t);
+    const aw = a * ap(t, V('war') - .2, .3); if (aw > 0) { ctx.save(); ctx.globalAlpha = aw * .25 * (1 + Math.sin(t * 8)) / 2; ctx.fillStyle = '#ff2020'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    head('Повод для войны', aw, RED, H * .16, 80); }
+  { const a = A('str', 'cta', .3);
+    flag('us', ...P(-90, 40), 130, a * (1 - ap(t, V('half') - .4, .3)), 1, t);
+    const [tx, ty] = P(-99, 30), [mx, my] = P(...MXCITY); for (let k = 0; k < 3; k++) straightArrow(tx - 50 + k * 50, ty, mx - 40 + k * 40, my - 30, eout(ap(t, V('easy') - .3 + k * .12, .8)), a * (1 - ap(t, V('sell') - .2, .3)), USC, 16);
+    pill('США легко победили', W / 2, H * .16, 44, a * ap(t, V('easy') - .2, .3) * (1 - ap(t, V('sell') - .2, .3)), { line: USC });
+    const as = a * ap(t, V('sell') - .1, .4) * (1 - ap(t, V('y20') - .3, .3)); region(SH.CES, '#fff', as * pulse * .6, { fill: .15 });
+    pill('проданы под давлением', W / 2, H * .16, 42, as * (1 - ap(t, V('m15') - .3, .3)), { line: '#fff' });
+    bigNum('$15 млн', H * .2, 130, as * ap(t, V('m15') - .2, .3), '#3DDC84', 'всего за эти земли');
+    const ah = a * ap(t, V('y20') - .2, .4); hatch(SH.LOST, 'rgba(232,68,58,.85)', ah, t); region(SH.MEX, MXC, ah * pulse * .5, { fill: .2 });
+    yearTag('1821 → 1848', W / 2, H * .16, ah * (1 - ap(t, V('half') - .3, .3)), 92);
+    bigNum('≈ ½', H * .16, 150, a * ap(t, V('half') - .2, .3), RED, 'территории Мексики потеряно'); }
+  captions(t); logoCenter(t < V('cta') ? .32 : 0); ctaLike(t); endCard3(t, V('vend') + .5, 'Подготовка к ЕНТ —', 'ссылка в шапке профиля');
+}
+window.ready = boot(['world']);
+</script></body></html>

@@ -1,0 +1,101 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{width:540px;height:960px;display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script src="engine.js"></script>
+<script>
+// «Почему Испания не поглотила Португалию» — RU remake, voice ElevenLabs Miron (2026-12-03 batch).
+const OFF = .3;
+let B = {}, SH = null, CAPS = [], END = 82;
+const V = k => B[k] + OFF;
+TEX.push({ k: 'world', l0: -180, l1: 180, b0: -90, b1: 90 });
+TEX.push({ k: 'europe', l0: -12, l1: 22, b0: 34, b1: 60, minppd: 14 });
+TEX.push({ k: 'iberia', l0: -10.5, l1: 4.5, b0: 35.5, b1: 44.5, minppd: 40 });
+</script>
+<script src="helpers.js"></script>
+<script src="lib.js"></script>
+<script src="tail3.js"></script>
+<script>
+const GR = '#3DDC84', LE = '#3D8BFF', CA = '#F5B82E', NAVC = '#B07CFF', ARC = '#FF5A3D', MO = '#9BAE4A', ESC = '#F5B82E';
+const LIS = [-9.14, 38.72], PC = [-8.1, 39.6], SC = [-3.6, 40.0], LONDON = [-0.13, 51.5];
+function buildCam() {
+  window.CK = [[0, -4.2, 40.2, 82], [V('cnty') - .3, -4.6, 41.2, 82], [V('pok') - .3, -4.2, 40.0, 80], [V('later') - .3, -3.5, 40.0, 78], [V('esp') + .6, -3.5, 40.0, 78],
+    [V('ally') - .2, -4.5, 45.5, 32], [V('inv') + .4, -4.5, 45.5, 32], [V('after') - .2, -4.2, 40, 80], [V('col') - .3, -9, 38.5, 42], [V('fin') - .3, -4.2, 40, 80], [V('vend') + 3, -4.2, 40, 76, 'l']];
+}
+function render(t) {
+  CAM = camAt(CK, t);
+  drawMap(.1);
+  vignette(.55);
+  borders(SH.borders, .4);
+  const A = (a, b, f = .3) => win(t, V(a), V(b), f);
+  const pulse = .86 + .14 * Math.sin(t * 5);
+  // 1. hook: Portugal with its flag, Spain eyeing it
+  { const a = A('0', 'cnty', .3);
+    region(SH.PRT, GR, a * pulse); region(SH.ESP, ESC, a * .6, { fill: .35 });
+    flag('pt', ...P(-8, 39.8), 110, a * ap(t, .3, .3), 1, t);
+    const [sx, sy] = P(...SC); eyes(sx, sy, 1.1, a * ap(t, .5, .3), t, { brow: -1, mouth: 'smile', look: [-.9, 0] });
+    head('Почему Испания не', a * ap(t, .2, .3), ESC, H * .14, 78); head('поглотила Португалию?', a * ap(t, .5, .3), GR, H * .19, 78);
+    const [px, py] = P(...PC); bubble('Что?!', px, py - 100, A('L1', 'cnty', .15), { dx: -30, dy: -30, size: 60 });
+    pill('одна из старейших стран Европы', W / 2, H * .6, 42, a * ap(t, V('old') - .2, .3), { line: GR }); }
+  // 2. county inside León, independence 1143
+  { const a = A('cnty', 'crus', .3); const ind = ap(t, V('y1143') - .1, .4);
+    region(SH.LEON1, LE, a * pulse); region(SH.CAST1, CA, a * .9); region(SH.NAV, NAVC, a * .9); region(SH.ARA1, ARC, a * .9); region(SH.MOOR1, MO, a * .55, { fill: .4 });
+    region(SH.PRT1, LE, a * (1 - ind)); region(SH.PRT1, GR, a * ind * pulse);
+    label2(['Леон'], -5.6, 42.5, a, LE, 60); label2(['Кастилия'], -3.2, 42.1, a, CA, 44); label2(['Арагон'], -0.4, 41.7, a, ARC, 44);
+    label2(['Альмохады'], -4.5, 38.3, a, MO, 60);
+    pill(ind > .5 ? 'Португалия' : 'графство Португалия', ...P(-8.2, 40.9), 38, a * ap(t, V('cnty') - .1, .3), { line: ind > .5 ? GR : LE });
+    yearTag('1143', W / 2, H * .17, a * ap(t, V('y1143') - .2, .3), 140); flagPole('pt', ...P(-8.4, 41.6), 70, a * ind, t); }
+  // 3. Reconquista south, Lisbon 1147
+  { const a = A('crus', 'pok', .3); const k2 = ap(t, V('y1147') - .3, .6);
+    region(SH.LEON1, LE, a * .7); region(SH.CAST1, CA, a * .7); region(SH.ARA1, ARC, a * .7); region(SH.MOOR1, MO, a * .5, { fill: .4 });
+    region(SH.PRT1, GR, a * (1 - k2) * pulse); region(SH.PRT2, GR, a * k2 * pulse);
+    for (let k = 0; k < 3; k++) { const [x, y] = P(-8.4 + k * .35, 41.4 - k * .25); pawn(x, y + 30, .45, a * ap(t, V('crus') + k * .2, .3), t, 'knight', { flag: 'en', sword: 1 }); }
+    const [ax, ay] = P(-8.3, 40.6), [bx, by] = P(-8.8, 39.0); straightArrow(ax, ay, bx, by, eout(ap(t, V('south') - .2, .8)), a, '#fff', 16);
+    head('Реконкиста', a * ap(t, V('south'), .3), GR, H * .27, 72);
+    dot(...LIS, a * ap(t, V('lis') - .5, .3), BR.acc); const [lx, ly] = P(...LIS); pill('Лиссабон', lx + 40, ly + 70, 42, a * ap(t, V('lis') - .4, .3), { line: BR.acc });
+    yearTag('1147', W / 2, H * .17, a * ap(t, V('y1147') - .2, .3), 140); }
+  // 4. León-Castile take most Muslim lands, Portugal reaches the Algarve 1249
+  { const a = A('pok', 'treaty', .3); const k3 = ap(t, V('y1249') - .3, .6), kc = ap(t, V('moors') - .5, .8);
+    region(SH.CL2, CA, a * (1 - kc) * .9); region(SH.CL3, CA, a * kc * pulse); region(SH.ARA, ARC, a * .9); region(SH.NAV, NAVC, a * .8);
+    region(SH.MOOR2, MO, a * (1 - kc) * .5, { fill: .4 }); region(SH.GRAN, MO, a * kc * .9);
+    region(SH.PRT2, GR, a * (1 - k3) * pulse); region(SH.PRT, GR, a * k3 * pulse);
+    label2(['Леон и Кастилия'], -3.6, 40.4, a, CA, 52); label2(['Гранада'], -3.6, 36.9, a * kc, MO, 38);
+    yearTag('1249', W / 2, H * .17, a * ap(t, V('y1249') - .2, .3), 140); pill('Алгарве', ...P(-8.1, 37.1), 40, a * ap(t, V('alg') - .3, .3), { line: GR }); }
+  // 5. Treaty of Alcañices 1297
+  { const a = A('treaty', 'later', .3);
+    region(SH.CL3, CA, a * .7); region(SH.ARA, ARC, a * .7); region(SH.GRAN, MO, a * .8); region(SH.PRT, GR, a * pulse);
+    const ring = SH.PRT.reduce((m, r) => r.length > m.length ? r : m, []);
+    polyPartial(ring, ap(t, V('border') - .6, 1.8), { col: '#fff', lw: 7, glow: BR.acc, blur: 24, a });
+    flag('pt', ...P(-8, 39.8), 80, a, 1, t); flag('es', ...P(-4, 40.5), 80, a, 1, t);
+    yearTag('1297', W / 2, H * .17, a * ap(t, V('y1297') - .2, .3), 140); pill('Договор в Альканьисесе', W / 2, H * .26, 44, a * ap(t, V('dog') - .2, .3), { line: BR.acc });
+    pill('граница до сих пор', W / 2, H * .6, 44, a * ap(t, V('border') + .4, .3), { line: '#fff' }); }
+  // 6. Castile + Aragon = Spain
+  { const a = A('later', 'eng', .3); const u = ap(t, V('esp') - .4, .6);
+    region(SH.CL3, CA, a * (1 - u)); region(SH.ARA, ARC, a * (1 - u)); region(SH.GRAN, MO, a * (1 - u) * .8); region(SH.ESP, ESC, a * u * pulse);
+    region(SH.PRT, GR, a * pulse);
+    label2(['Кастилия'], -4, 40.3, a * (1 - u), CA, 54); label2(['Арагон'], -0.6, 41.3, a * (1 - u), ARC, 50); label2(['+'], -1.9, 40.9, a * (1 - u) * ap(t, V('ar') - .3, .3), '#fff', 90);
+    label2(['Испания'], -3.6, 40.0, a * u, ESC, 80); flag('es', ...P(-3.6, 41.4), 100, a * u, 1, t); }
+  // 7. alliance with England 1373
+  { const a = A('eng', 'after', .3);
+    region(SH.PRT, GR, a * pulse); region(SH.ESP, ESC, a * .6, { fill: .3 });
+    const [px, py] = P(...PC), [lx, ly] = P(...LONDON);
+    flag('pt', px, py, 80, a, 1, t); flag('en', lx, ly - 20, 80, a * ap(t, V('ally') - .2, .3), 1, t);
+    arrow(lx - 30, ly + 40, px - 10, py - 60, lx - 330, (ly + py) / 2, ap(t, V('ally'), .8), a, 10);
+    head('Союз с Англией', a * ap(t, V('ally') - .1, .3), GR, H * .27, 76);
+    yearTag('1373', W / 2, H * .17, a * ap(t, V('y1373') - .2, .3), 130);
+    const [sx, sy] = P(...SC); for (let k = 0; k < 3; k++) { const ph = (t * .9 + k / 3) % 1; const ax = sx - 20, ay = sy + (k - 1) * 40; straightArrow(ax, ay, ax - 120 * (1 - ph * .3), ay, 1, a * ap(t, V('inv') - .4, .3) * (ph < .6 ? 1 : 0), ARC, 12); }
+    pill('вторжения отбиты', W / 2, H * .6, 44, a * ap(t, V('inv') - .2, .3), { line: ARC }); }
+  // 8. 60 years under Spain, 1640 revolt
+  { const a = A('after', 'col', .3); const rv = ap(t, V('y1640') - .4, .4);
+    region(SH.ESP, ESC, a * .9); region(SH.PRT, ESC, a * (1 - rv) * pulse); region(SH.PRT, GR, a * rv * pulse);
+    yearTag('1580–1640', W / 2, H * .17, a * ap(t, V('sixty') - .3, .3) * (1 - rv), 120); pill('60 лет под властью Испании', W / 2, H * .26, 42, a * ap(t, V('sixty'), .3) * (1 - rv), { line: ESC });
+    yearTag('1640', W / 2, H * .17, a * rv, 140); flag('pt', ...P(-8, 39.8), 110, a * rv, 1, t); flag('es', ...P(-3.6, 40.3), 90, a * (1 - rv * .3), 1, t);
+    const [px, py] = P(...PC); for (let k = 0; k < 3; k++) pawn(px - 40 + k * 50, py + 120, .45, a * ap(t, V('rev') - .5 + k * .1, .3), t, 'person', { col: '#2f8a4f', face: 'angry', sword: 1, swing: 1 }); }
+  // 9. Spain looks overseas; Portugal stays independent
+  { const a = A('col', 'cta', .3); const af = ap(t, V('fin') - .2, .4);
+    region(SH.ESP, ESC, a * .8); region(SH.PRT, GR, a * pulse);
+    for (let k = 0; k < 3; k++) { const ph = (t * .12 + k / 3) % 1; const [x, y] = P(-10 - ph * 18, 37.2 - k * 1.4 + ph * 1); ship(x, y, .4, a * (1 - af) * Math.sin(ph * Math.PI), t, { kind: 'carrack', flip: true, flag: 'es' }); }
+    pill('колонии за океаном', ...P(-17, 40), 42, a * (1 - af), { line: ESC });
+    flag('pt', ...P(-8, 39.8), 120, a * af, 1, t); head('Португалия — независима', a * af, GR, H * .17, 76); }
+  captions(t); logoCenter(t < V('cta') ? .32 : 0); ctaExam(t); endCard3(t, V('vend') + .5, 'Готовься к ЕНТ с нами —', 'ссылка в шапке профиля');
+}
+window.ready = boot(['world', 'europe', 'iberia']);
+</script></body></html>

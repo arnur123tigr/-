@@ -1,0 +1,107 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{width:540px;height:960px;display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script src="engine.js"></script>
+<script>
+// «Что, если все вулканы Огненного кольца извергнутся» — RU remake (2026-12-03 batch 3), voice ElevenLabs Miron.
+const OFF = .3;
+let B = {}, SH = null, CAPS = [], END = 90;
+const V = k => B[k] + OFF;
+TEX.push({ k: 'world', l0: -180, l1: 180, b0: -90, b1: 90 }, { k: 'world', l0: 180, l1: 540, b0: -90, b1: 90 });   // Pacific-centred: second copy east of the dateline
+</script>
+<script src="helpers.js"></script>
+<script src="lib.js"></script>
+<script src="tail3.js"></script>
+<script src="extra4.js"></script>
+<script>
+// Ring of Fire as lon 0..360 polylines (Chile -> Americas -> Aleutians -> Japan -> Philippines -> Indonesia -> Tonga -> New Zealand), plus the Sunda arc
+const RING = [[285, -54], [286, -46], [288.5, -36], [290, -26], [289, -18], [283.5, -12], [281, -4], [282, 2], [278, 8], [272, 13], [264, 16.5], [255, 20], [248, 26], [242, 33], [238, 40], [237.5, 47], [228, 56], [215, 59.5], [205, 57], [192, 53], [180, 52], [170, 54], [161, 56], [156, 50], [149, 45], [143, 40], [140, 35], [131, 31.5], [122, 24], [121, 17], [124, 10], [126, 3], [126, -2], [129, -6], [137, -4], [146, -6], [154, -6], [160, -9], [167, -15], [178, -18], [185, -20], [183, -28], [178, -35], [176, -39], [172, -43], [169, -46]];
+const SUNDA = [[129, -6], [122, -8.5], [115, -8.5], [107, -7.2], [102, -4], [97, 2], [95, 5]];
+const KRAK = [105.42, -6.1];
+function sample(pts, n) { const d = [0]; for (let i = 1; i < pts.length; i++) d.push(d[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const L = d[d.length - 1], out = [];
+  for (let k = 0; k < n; k++) { const s = (k + .5) / n * L; let i = 1; while (d[i] < s) i++; const f = (s - d[i - 1]) / (d[i] - d[i - 1]); out.push([lerp(pts[i - 1][0], pts[i][0], f), lerp(pts[i - 1][1], pts[i][1], f)]); } return out; }
+const VOLC = [...sample(RING, 34), ...sample(SUNDA, 6)];
+const OV = [195, 2, 6.2];   // overview: whole Pacific card
+function buildCam() {
+  const k = [[0, ...OV], [V('ring') + 2.5, ...OV], [V('chl') - .2, 290, -28, 13], [V('usa') - .2, 240, 38, 13], [V('jpn') - .2, 140, 36, 13], [V('idn') - .2, 118, -3, 13], [V('nz') - .2, 174, -38, 13],
+    [V('seis') + .2, ...OV], [V('deadly') + .2, ...OV], [V('krak') - .1, 105.4, -6, 40], [V('heard') - .2, 105.4, -6, 40], [V('km5') - .3, 115, -6, 9.5], [V('imag') - .1, 115, -6, 9.5],
+    [V('all') - .2, ...OV], [V('gps') - .3, ...OV], [V('gps') + .5, 200, 20, 9.5], [V('freeze') - .3, 200, 20, 9.5], [V('sub'), ...OV], [V('vend') + 3, ...OV, 'l']];
+  k.sort((a, b) => a[0] - b[0]); window.CK = k;
+}
+function glowLine(pts, p, a, w = 1) { if (a <= 0 || p <= 0) return; polyPartial(pts, p, { col: 'rgba(255,90,20,.55)', lw: 26 * w, glow: '#ff4500', blur: 40, a }); polyPartial(pts, p, { col: '#ffb347', lw: 7 * w, glow: '#ff7a00', blur: 16, a }); }
+function quake(x, y, t, a, ph) { if (a <= 0) return; ctx.save(); for (let k = 0; k < 2; k++) { const f = (t * .8 + ph + k * .5) % 1; ctx.globalAlpha = a * (1 - f); ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, 8 + f * 50, 0, 7); ctx.stroke(); } ctx.restore(); }
+function ashClouds(t, a) { if (a <= 0) return; const r = rng(21); ctx.save(); for (let i = 0; i < 46; i++) { const x = r() * W * 1.3 - W * .15 + Math.sin(t * .3 + i) * 30, y = r() * H, s = 120 + r() * 220; ctx.globalAlpha = a * (.35 + r() * .35); const g = ctx.createRadialGradient(x, y, 0, x, y, s); g.addColorStop(0, i % 2 ? '#5a5a5e' : '#3c3c40'); g.addColorStop(1, 'rgba(40,40,44,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, s, 0, 7); ctx.fill(); } ctx.restore(); }
+function icon(kind, x, y, a, t, lab) {   // round badge icons
+  if (a <= 0) return; const p = back(clamp(a * 1.4)); ctx.save(); ctx.globalAlpha = clamp(a * 2); ctx.translate(x, y); ctx.scale(p, p);
+  ctx.beginPath(); ctx.arc(0, 0, 80, 0, 7); ctx.fillStyle = 'rgba(15,20,55,.92)'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 20; ctx.fill(); ctx.shadowBlur = 0; ctx.lineWidth = 5; ctx.strokeStyle = BR.acc; ctx.stroke();
+  ctx.lineCap = 'round';
+  if (kind === 'crop') { ctx.strokeStyle = '#a08850'; ctx.lineWidth = 6; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 26, 50); ctx.quadraticCurveTo(i * 26 + 10, 0, i * 26 + 30, -10); ctx.stroke(); ctx.fillStyle = '#8a7444'; ctx.beginPath(); ctx.ellipse(i * 26 + 30, -18, 8, 16, .8, 0, 7); ctx.fill(); } }
+  if (kind === 'bread') { ctx.fillStyle = '#c98b4a'; ctx.beginPath(); ctx.ellipse(0, 6, 52, 30, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#7a4f22'; ctx.lineWidth = 5; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 22 - 8, -10); ctx.lineTo(i * 22 + 8, 20); ctx.stroke(); } ctx.strokeStyle = '#ff4b4b'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(-50, 50); ctx.lineTo(50, -50); ctx.stroke(); }
+  if (kind === 'sat') { ctx.fillStyle = '#ddd'; ctx.fillRect(-16, -16, 32, 32); ctx.fillStyle = '#3b7bd6'; ctx.fillRect(-58, -11, 36, 22); ctx.fillRect(22, -11, 36, 22); ctx.strokeStyle = '#ff4b4b'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(-50, 50); ctx.lineTo(50, -50); ctx.stroke(); }
+  if (kind === 'therm') { ctx.fillStyle = '#fff'; rr(-12, -55, 24, 80, 12); ctx.fill(); ctx.beginPath(); ctx.arc(0, 35, 22, 0, 7); ctx.fill(); ctx.fillStyle = '#5DA9FF'; ctx.beginPath(); ctx.arc(0, 35, 15, 0, 7); ctx.fill(); ctx.fillRect(-6, 0, 12, 35); }
+  ctx.restore(); if (lab) pill(lab, x, y + 115, 34, a, { line: BR.acc });
+}
+function render(t) {
+  CAM = camAt(CK, t);
+  const A = (a, b, f = .3) => win(t, V(a), V(b), f);
+  drawMap(.15); vignette(.45);
+  const pulse = .86 + .14 * Math.sin(t * 5);
+  const ringP = ap(t, V('ring') - .3, 2.6), ringA = 1 - ap(t, V('cta') - .2, .3) * .4;
+  glowLine(RING, ringP, ringA * (t > V('ring') - .3 ? 1 : 0)); glowLine(SUNDA, ap(t, V('ring') + 1.8, .8), ringA);
+  // eruptions state
+  const allE = ap(t, V('boom') - .3, .8), smallE = A('what', 'ring', .3);
+  const vs = clamp(CAM.ppd / 30) * .4 + .34;
+  VOLC.forEach(([lo, la], i) => { const [x, y] = P(lo, la); if (x < -100 || x > W + 100 || y < -100 || y > H + 100) return;
+    const shown = Math.max(smallE * ap(t, V('what') + i * .03, .3), ap(t, V('v450') - .2 + i * .02, .3), allE) * (1 - ap(t, V('deadly') - .2, .3) * (1 - allE)) * (1 - win(t, V('deadly') - .2, V('imag'), .3));
+    volcano(x, y, vs, shown, t, Math.max(smallE, allE), i + 3); });
+  // 0. hook
+  head('А что если…', A('0', 'ring', .3) * (1 - ap(t, V('what') + .8, .3) * 0), '#ff7a00', H * .16, 96);
+  pill('все вулканы извергнутся разом?', W / 2, H * .16 + 110, 42, A('what', 'ring', .3), { line: '#ff7a00' });
+  // 1. what the Ring of Fire is
+  { const a = A('ring', 'seis', .3);
+    head('Огненное кольцо', a * (1 - ap(t, V('chl') - .3, .3)), '#ff7a00', H * .16, 88);
+    pill('подкова вокруг Тихого океана', W / 2, H * .16 + 110, 40, a * ap(t, V('shoe') - .2, .3) * (1 - ap(t, V('chl') - .3, .3)), { line: '#ff7a00' });
+    [['chl', 'Чили', [290, -28], 'flag'], ['usa', 'США', [240, 38], 'us'], ['jpn', 'Япония', [140, 36]], ['idn', 'Индонезия', [118, -3], 'id'], ['nz', 'Новая Зеландия', [174, -38]]].forEach(([k, s, c, f], i, arr) => {
+      const nk = arr[i + 1] ? arr[i + 1][0] : 'seis'; const ak = win(t, V(k) - .2, V(nk) - .1, .25); const [x, y] = P(...c);
+      pill(s, x, y - 120, 56, ak, { line: '#ff7a00' }); if (f && FL[f]) flag(f, x, y - 220, 100, ak, 1, t); }); }
+  // 2. 450 volcanoes, 90% of quakes
+  { const a = A('seis', 'deadly', .3);
+    pill('самая сейсмоактивная зона', W / 2, H * .16, 44, a * (1 - ap(t, V('v450') - .3, .3)), { line: '#ff7a00' });
+    bigNum('450+', H * .2, 170, a * ap(t, V('v450') - .2, .3) * (1 - ap(t, V('q90') - .3, .3)), '#ff7a00', 'действующих вулканов');
+    const aq = a * ap(t, V('q90') - .2, .3); sample(RING, 28).forEach(([lo, la], i) => quake(...P(lo, la), t, aq, i * .37));
+    bigNum('90%', H * .2, 170, aq, '#ff3b3b', 'всех землетрясений планеты'); }
+  // 3. Krakatoa 1883
+  { const a = A('deadly', 'imag', .3); ctx.save(); ctx.globalAlpha = a * .45; ctx.fillStyle = '#050505'; ctx.fillRect(0, 0, W, H); ctx.restore();
+    head('Самые смертоносные извержения', a * (1 - ap(t, V('krak') - .3, .3)), '#ff3b3b', H * .16, 60);
+    const [kx, ky] = P(...KRAK); volcano(kx, ky + 20, .9, a * ap(t, V('krak') - .3, .3), t, ap(t, V('krak'), .5), 99);
+    pill('Кракатау', kx, ky + 90, 52, a * ap(t, V('krak') - .2, .3), { line: '#ff3b3b' }); yearTag('1883', W / 2, H * .16, a * ap(t, V('y1883') - .2, .3) * (1 - ap(t, V('km5') - .4, .3)), 130);
+    const ah = a * ap(t, V('heard') - .2, .3); for (let k = 0; k < 3; k++) { const f = ((t - V('heard')) * .45 + k / 3) % 1; if (t < V('heard')) break; const r = 43 * CAM.ppd * f; ctx.save(); ctx.globalAlpha = ah * (1 - f); ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(kx, ky, r, r, 0, 0, 7); ctx.stroke(); ctx.restore(); }
+    const ak = a * ap(t, V('km5') - .3, .4); ctx.save(); ctx.globalAlpha = ak; ctx.strokeStyle = '#ffd166'; ctx.setLineDash([20, 14]); ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(kx, ky, 43 * CAM.ppd, 0, 7); ctx.stroke(); ctx.restore();
+    bigNum('≈ 5 000 км', H * .16, 120, ak, '#ffd166', 'было слышно грохот'); }
+  // 4. all 450 at once; darkness
+  { const a = A('imag', 'cold', .3);
+    bigNum('450 разом', H * .18, 140, a * ap(t, V('all') - .2, .3) * (1 - ap(t, V('sky') - .3, .3)), '#ff7a00');
+    const dk = ap(t, V('sky') - .2, 1.5); ashClouds(t, a * dk);
+    ctx.save(); ctx.globalAlpha = a * ap(t, V('night') - .3, .8) * .6; ctx.fillStyle = '#020208'; ctx.fillRect(0, 0, W, H); ctx.restore();
+    const as = a * ap(t, V('sun') - .4, .3); const cov = ap(t, V('sun'), 1.2); ctx.save(); ctx.globalAlpha = as * (1 - cov * .85); ctx.fillStyle = '#FFD23C'; ctx.shadowColor = '#FFD23C'; ctx.shadowBlur = 60; ctx.beginPath(); ctx.arc(W / 2, H * .3, 110, 0, 7); ctx.fill(); ctx.restore();
+    head('Небо темнеет', a * ap(t, V('sky') - .2, .3) * (1 - ap(t, V('ash') - .3, .3)), '#888', H * .16, 82);
+    pill('пепел закрывает солнце', W / 2, H * .16, 44, a * ap(t, V('ash') - .2, .3) * (1 - ap(t, V('night') - .3, .3)), { line: '#aaa' });
+    head('День → ночь', a * ap(t, V('night') - .2, .3), '#5a6cff', H * .16, 86); }
+  // 5. volcanic winter, famine
+  { const a = A('cold', 'ash2', .3); ashClouds(t, a * .8); ctx.save(); ctx.globalAlpha = a * .45; ctx.fillStyle = '#0b2440'; ctx.fillRect(0, 0, W, H); ctx.restore(); snow(t, a * ap(t, V('cold'), .6), 160);
+    icon('therm', W / 2, H * .3, a * ap(t, V('temp') - .2, .3) * (1 - ap(t, V('crop') - .3, .3)), t, 'температура падает');
+    head('Вулканическая зима', a * ap(t, V('winter') - .2, .3), '#9fe1ff', H * .16, 74);
+    icon('crop', W * .3, H * .32, a * ap(t, V('crop') - .2, .3), t, 'урожай погиб'); icon('bread', W * .7, H * .32, a * ap(t, V('fam') - .2, .3), t, 'голод'); }
+  // 6. GPS, comms, trade
+  { const a = A('ash2', 'freeze', .3); ashClouds(t, a * .6);
+    icon('sat', W * .3, H * .3, a * ap(t, V('gps') - .2, .3), t, 'GPS и связь');
+    pill('важные системы отключены', W / 2, H * .16, 42, a * ap(t, V('sys') - .2, .3), { line: '#ff4b4b' });
+    const at = a * ap(t, V('trade') - .3, .3); ship(W * .68, H * .42, 1, at, t, { kind: 'carrack' }); bubble('Куда плыть?', W * .68, H * .36, at, { size: 40, dx: -60 }); }
+  // 7. tsunami across the Pacific
+  { const a = A('freeze', 'cta', .3); snow(t, a, 120); ctx.save(); ctx.globalAlpha = a * .25; ctx.fillStyle = '#cfe8ff'; ctx.fillRect(0, 0, W, H); ctx.restore();
+    const aw = a * ap(t, V('sub') - .2, .3); sample(RING, 14).forEach(([lo, la], i) => { const [x, y] = P(lo, la); for (let k = 0; k < 2; k++) { const f = ((t - V('sub')) * .35 + k * .5 + i * .07) % 1; if (t < V('sub')) return; ctx.save(); ctx.globalAlpha = aw * (1 - f); ctx.strokeStyle = '#7fd4ff'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(x, y, 10 + f * 260, 0, 7); ctx.stroke(); ctx.restore(); } });
+    head('Цунами', a * ap(t, V('tsu') - .2, .3), '#5DA9FF', H * .16, 110);
+    pill('по всему Тихому океану', W / 2, H * .16 + 120, 44, a * ap(t, V('tsu') + .2, .3), { line: '#5DA9FF' }); }
+  captions(t); logoCenter(t < V('cta') ? .32 : 0); ctaWhatIf(t); endCard3(t, V('vend') + .5, 'Новые факты и ЕНТ —', 'ссылка в шапке профиля');
+}
+window.ready = boot(['world']);
+</script></body></html>
