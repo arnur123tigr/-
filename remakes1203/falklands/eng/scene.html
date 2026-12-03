@@ -1,0 +1,142 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{width:540px;height:960px;display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script src="engine.js"></script>
+<script>
+// «Как Фолкленды стали британскими» — RU remake (2026-12-03 batch), voice ElevenLabs Miron.
+const OFF = .3;
+let B = {}, SH = null, CAPS = [], END = 115;
+const V = k => B[k] + OFF;
+TEX.push({ k: 'world', l0: -180, l1: 180, b0: -90, b1: 90 });
+</script>
+<script src="helpers.js"></script>
+<script src="lib.js"></script>
+<script src="tail3.js"></script>
+<script>
+FL.ar = (w, h) => { F(w, h, '#fff'); ctx.fillStyle = '#74ACDF'; ctx.fillRect(-w / 2, -h / 2, w, h / 3); ctx.fillRect(-w / 2, h / 6, w, h / 3); ctx.fillStyle = '#F6B40E'; ctx.beginPath(); ctx.arc(0, 0, h * .11, 0, 7); ctx.fill(); };
+const FC = [-59.4, -51.75], EGM = [-60.07, -51.36], PLS = [-58.13, -51.55], LON = [-0.13, 51.5], BA = [-58.4, -34.6], HORN = [-67.3, -56];
+const UKC = '#E8443A', ESC = '#F5B82E', FRC = '#3D8BFF', ARC = '#74ACDF';
+const CLOSE = 330;
+function buildCam() {
+  const k = [[0, ...FC, CLOSE * 1.15], [V('brit') - .4, ...FC, CLOSE], [V('brit') + 1.2, -30, 0, 11], [V('y1690') - .4, -30, 0, 11], [V('y1690') + .8, -60, -44, 24], [V('cold') - .5, -60, -46, 26],
+    [V('cold') + .5, ...FC, CLOSE], [V('pope') - .4, ...FC, CLOSE], [V('pope') + .9, -42, -3, 11], [V('their') + .5, -42, -3, 11], [V('L4') + .3, ...FC, CLOSE], [V('na') - .5, ...FC, CLOSE],
+    [V('na') + .6, -64, -3, 11], [V('y37') + .2, -64, -3, 11], [V('emp') - .2, -60, -28, 17], [V('L6') - .3, -60, -32, 18], [V('L6') + .5, ...FC, CLOSE], [V('drake') - .5, ...FC, CLOSE],
+    [V('drake') + .4, -63, -53.5, 38], [V('y150') - .3, -63, -53.5, 38], [V('inv') - .2, -61, -45, 25], [V('km') - .4, -61, -45, 25], [V('km') + .7, -30, 0, 11], [V('d74') - .3, -30, 0, 11],
+    [V('brit2') - .4, ...FC, CLOSE], [V('vend') + 3, ...FC, CLOSE * 1.1, 'l']];
+  k.sort((a, b) => a[0] - b[0]); window.CK = k;
+}
+function flatSea(a) {   // reference-style close-up: flat teal sea, sandy islands
+  if (a <= 0) return; ctx.save(); ctx.globalAlpha = a;
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1f4f5c'); g.addColorStop(1, '#163a45'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,255,255,.04)'; ctx.lineWidth = 2; for (let i = 0; i < 18; i++) { ctx.beginPath(); const y = (i * 131) % H; ctx.moveTo(0, y); ctx.bezierCurveTo(W * .3, y + 30, W * .6, y - 30, W, y); ctx.stroke(); }
+  pathRings(SH.FLK); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12; ctx.fillStyle = '#c9ab78'; ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.lineWidth = 3; ctx.strokeStyle = '#8d7148'; ctx.stroke(); ctx.restore();
+}
+function rain(t, a) { if (a <= 0) return; ctx.save(); ctx.globalAlpha = a * .35; ctx.fillStyle = '#5b6670'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = a * .6; ctx.strokeStyle = '#cfe3f0'; ctx.lineWidth = 3;
+  const r = rng(11); for (let i = 0; i < 140; i++) { const x0 = r() * W * 1.2, sp = 900 + r() * 500, y = (r() * H + t * sp) % (H + 80) - 40, x = x0 - (y / H) * 120; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 10, y + 34); ctx.stroke(); } ctx.restore(); }
+function dash(x0, y0, x1, y1, p, a, col, lw = 6) { if (a <= 0 || p <= 0) return; ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash([18, 14]); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(lerp(x0, x1, p), lerp(y0, y1, p)); ctx.stroke(); ctx.restore(); }
+function goldThought(x, y, a) { if (a <= 0) return; const p = back(clamp(a * 1.3)); ctx.save(); ctx.globalAlpha = clamp(a * 2); ctx.translate(x, y); ctx.scale(p, p);
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1a1a1a'; ctx.lineWidth = 4; for (const [cx, cy, r] of [[-60, 0, 50], [0, -20, 62], [60, 0, 50], [0, 25, 52]]) { ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill(); }
+  for (const [cx, cy, r] of [[-30, 95, 14], [-45, 125, 8]]) { ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill(); ctx.stroke(); }
+  for (let i = 0; i < 6; i++) { const cx = -50 + (i % 3) * 50, cy = (i < 3 ? 12 : -18); ctx.beginPath(); ctx.ellipse(cx, cy, 26, 12, 0, 0, 7); ctx.fillStyle = '#F5C542'; ctx.fill(); ctx.strokeStyle = '#a07a10'; ctx.lineWidth = 3; ctx.stroke(); } ctx.restore(); }
+function render(t) {
+  CAM = camAt(CK, t);
+  drawMap(.1);
+  const fz = clamp((CAM.ppd - 70) / 60); flatSea(fz);
+  vignette(.5);
+  borders(SH.borders, .3 * (1 - fz));
+  const A = (a, b, f = .3) => win(t, V(a), V(b), f);
+  const pulse = .86 + .14 * Math.sin(t * 5);
+  const [fx, fy] = P(...FC), [ex, ey] = P(...EGM), [lx, ly] = P(...PLS);
+  // 1. hook: the islands at the edge of the world; who claimed them
+  { const a = A('0', 'y1690', .3);
+    const a1 = a * (1 - ap(t, V('brit') - .2, .4));
+    pill('Фолклендские острова', fx, fy - 330, 52, a1 * ap(t, .2, .3), { line: UKC });
+    head('Как они стали британскими?', a1 * ap(t, V('flk') + .4, .3), UKC, H * .16, 74);
+    const aw = a * ap(t, V('brit') + .4, .4); const [ux, uy] = P(...LON), [gx, gy] = P(...FC);
+    dash(ux, uy, gx, gy, ap(t, V('brit') + .5, 1.2), aw, '#fff'); flag('uk', ux, uy - 40, 70, aw, 1, t); dot(...FC, aw, UKC);
+    pill('край света', gx, gy + 60, 40, aw, { line: UKC });
+    [['ar', 'Аргентина', 'arg', -.32], ['es', 'Испания', 'esp', 0], ['fr', 'Франция', 'fra', .32]].forEach(([f, s, k, dx]) => { const ak = a * ap(t, V(k) - .2, .3);
+      flag(f, W / 2 + dx * W, H * .2, 120, ak, 1, t); pill(s, W / 2 + dx * W, H * .2 + 90, 36, ak, { line: '#fff' }); });
+    head('Претенденты', a * ap(t, V('arg') - .2, .3), BR.acc, H * .34, 70); }
+  // 2. 1690: a British ship looking for Spanish gold
+  { const a = A('y1690', 'y1765', .3);
+    yearTag('1690', W / 2, H * .16, a * (1 - ap(t, V('cold') - .3, .3)), 140);
+    const r = [[-35, -30], [-48, -42], [-57, -50], [-59.3, -51.5]];
+    const [sx, sy] = moveAlong(r, eout(ap(t, V('ship') - .2, 3))); ship(sx, sy, .5, a * (1 - ap(t, V('cold') - .2, .3)), t, { kind: 'carrack', flag: 'uk' });
+    goldThought(sx + 40, sy - 200, a * ap(t, V('gold') - .3, .3) * (1 - ap(t, V('found') - .1, .3)));
+    pill('испанское золото?', sx + 40, sy - 330, 38, a * ap(t, V('gold') - .2, .3) * (1 - ap(t, V('found') - .1, .3)), { line: BR.acc });
+    rain(t, a * ap(t, V('cold') - .2, .5));
+    head('Холодно · сыро · мрачно', a * ap(t, V('cold') - .1, .3) * (1 - ap(t, V('L2') - .1, .3)), '#9fd3ff', H * .16, 70);
+    for (let k = 0; k < 3; k++) pawn(W * (.3 + k * .2), H * .58, .9, a * ap(t, V('L2') - .5 + k * .12, .3), t, 'explorer', { col: '#9b2a2a', face: undefined, talk: k === 1 && t > V('L2') && t < V('E2') });
+    bubble('Прямо как дома!', W * .5, H * .58 - 210, A('L2', 'y1765', .2), { dx: -40, dy: -30, size: 54 }); }
+  // 3. 1765 British settlement, French one a year earlier, Spain's claim
+  { const a = A('y1765', 'pope', .3);
+    yearTag('1765', W / 2, H * .16, a * (1 - ap(t, V('fr') - .3, .3)), 140);
+    flagPole('uk', ex, ey + 20, 90, a * ap(t, V('set') - .3, .3), t); pill('Порт-Эгмонт · 1765', ex, ey + 70, 36, a * ap(t, V('set') - .2, .3), { line: UKC });
+    flagPole('fr', lx, ly + 20, 90, a * ap(t, V('fr') - .3, .3), t); pill('Порт-Луи · 1764', lx, ly + 70, 36, a * ap(t, V('fr') - .2, .3), { line: FRC });
+    head('Французы были первыми', a * ap(t, V('earl') - .4, .3) * (1 - ap(t, V('sp') - .3, .3)), FRC, H * .16, 70);
+    const [px, py] = [W * .5, H * .62]; pawn(px, py, 1, a * ap(t, V('sp') - .3, .3), t, 'knight', { flag: 'es', talk: t > V('sp') && t < V('pope') });
+    head('Испанцы: «Это наше!»', a * ap(t, V('sp') - .1, .3), ESC, H * .16, 70); }
+  // 4. the Pope's line (Tordesillas)
+  { const a = A('pope', 'L4', .3);
+    const [tx] = P(-46.6, 0); ctx.save(); ctx.beginPath(); ctx.rect(-50, 0, tx + 50, H); ctx.clip(); region(SH.SAM, ESC, a * ap(t, V('div') - .2, .4) * .8, { fill: .45 }); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.rect(tx, 0, W, H); ctx.clip(); region(SH.SAM, '#3DDC84', a * ap(t, V('div') - .2, .4) * .8, { fill: .45 }); ctx.restore();
+    ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.setLineDash([22, 14]); ctx.beginPath(); ctx.moveTo(tx, 0); ctx.lineTo(tx, H * eout(ap(t, V('pope'), 1.2))); ctx.stroke(); ctx.restore();
+    pill('Папа Римский · XV век', W / 2, H * .16, 44, a * ap(t, V('pope') - .1, .3), { line: '#fff' });
+    flag('es', ...P(-75, -10), 90, a * ap(t, V('div'), .3), 1, t); flag('pt', ...P(-25, -8), 90, a * ap(t, V('div'), .3), 1, t);
+    const ai = a * ap(t, V('their') - .3, .3); region(SH.FLK, ESC, ai * pulse); const [ix, iy] = P(...FC); pill('острова — испанские?', ix + 60, iy + 70, 40, ai, { line: ESC }); }
+  // L4 British reply
+  { const a = A('L4', 'buy', .25); eyes(fx, fy - 30, 1.2, a, t, { brow: 1, mouth: 'smile', look: [.6, -.2] }); flagPole('uk', ex, ey + 20, 90, a, t);
+    bubble('Не-а, мы ничего\nне подписывали', fx, fy - 120, a, { dx: -120, dy: -40 }); }
+  // 5. Spain buys, expels; sign; North America; 37 years
+  { const a = A('buy', 'emp', .3); const swap = ap(t, V('buy') + .3, .4);
+    flagPole('fr', lx, ly + 20, 90, a * (1 - swap) * (1 - ap(t, V('na') - .6, .3)), t); flagPole('es', lx, ly + 20, 90, a * swap * (1 - ap(t, V('na') - .6, .3)), t);
+    pill('выкупила у французов', W / 2, H * .16, 44, a * ap(t, V('buy') - .1, .3) * (1 - ap(t, V('out') - .2, .3)), { line: ESC });
+    const lv = ap(t, V('out'), 1.4), bk = ap(t, V('back') - .2, 1.2), ex2 = ex - 300 * eout(lv) + 300 * eout(bk);
+    ship(ex2, ey + 60, .5, a * (1 - ap(t, V('na') - .6, .3)), t, { kind: 'carrack', flag: 'uk', flip: lv > 0 && bk <= 0 });
+    signpost('Это наша земля', ex + 30, ey - 10, .9, a * ap(t, V('sign') - .3, .4) * (1 - ap(t, V('na') - .6, .3)), '#E8443A');
+    const an = a * ap(t, V('na'), .4); const [nx, ny] = P(-75, 38), [gx, gy] = P(...FC);
+    dash(gx, gy, nx, ny, ap(t, V('na'), 1.2), an * (1 - ap(t, V('y37') - .2, .3)), UKC); pill('война в Северной Америке', nx, ny - 70, 38, an * (1 - ap(t, V('y37') - .2, .3)), { line: UKC });
+    flag('es', gx, gy - 50, 70, a * ap(t, V('y37') - .2, .3), 1, t);
+    bigNum('37 лет', H * .26, 130, a * ap(t, V('y37') - .2, .3), ESC, 'под контролем Испании'); }
+  // 6. Spanish empire falls apart; future Argentina claims the islands
+  { const a = A('emp', 'L6', .3); const ac = ap(t, V('emp') - .2, .5);
+    region(SH.SAM, ESC, a * ac * (1 - ap(t, V('garr'), .6)) * .9, { fill: .45 });
+    region(SH.SAM, '#9fe1ff', a * ap(t, V('garr'), .6) * (1 - ap(t, V('argc') - .3, .4)) * .7, { fill: .3 });
+    region(SH.ARG, ARC, a * ap(t, V('argc') - .3, .4) * pulse);
+    head('Империя распадается', a * ac * (1 - ap(t, V('argc') - .4, .3)), ESC, H * .16, 72);
+    const [gx, gy] = P(...FC); const gs = ap(t, V('garr') - .1, 2); ship(gx - 40 + 260 * eout(gs), gy - 120 * eout(gs), .4, a * ap(t, V('garr') - .3, .3) * (1 - gs), t, { kind: 'carrack', flag: 'es', flip: false });
+    pill('гарнизон ушёл', gx, gy + 70, 36, a * ap(t, V('garr') - .1, .3) * (1 - ap(t, V('argc') - .4, .3)), { line: ESC });
+    const aa = a * ap(t, V('argc') - .2, .4); const [bx, by] = P(...BA); flag('ar', bx - 120, by - 40, 100, aa, 1, t);
+    pill('будущая Аргентина', W / 2, H * .16, 44, aa, { line: ARC });
+    arrow(bx, by, gx - 10, gy - 30, bx + 200, (by + gy) / 2, ap(t, V('inh') - .4, .8), aa, 10);
+    pill('наследство от Испании', W / 2, H * .26, 40, a * ap(t, V('inh') - .2, .3), { line: ARC }); }
+  // L6 British angry at the sign
+  { const a = A('L6', 'ret', .25); signpost('Это наша земля', ex + 30, ey - 10, .9, a, '#E8443A'); flag('ar', lx, ly - 40, 80, a, 1, t);
+    pawn(W * .55, H * .6, 1.1, a, t, 'explorer', { col: '#9b2a2a', face: 'angry', talk: t < V('E6') });
+    bubble('Серьёзно? Вы табличку\nне читали?', W * .55, H * .6 - 230, a, { dx: -170, dy: -30 }); }
+  // 7. Britain returns; Drake Passage; 1982 war; 2013 referendum
+  { const a = A('ret', 'cta', .3);
+    const ab = a * ap(t, V('ret') - .2, .4) * (1 - ap(t, V('inv') - .2, .3)); flagFill(SH.FLK, 'uk', ab);
+    pill('Британия вернулась · 1833', W / 2, H * .16, 44, ab * (1 - ap(t, V('drake') - .2, .3)), { line: UKC });
+    const route = [[-55, -50], [-62, -56.5], [-67.3, -56.6], [-72, -55], [-76, -50]]; const ad = a * ap(t, V('drake') - .2, .3) * (1 - ap(t, V('y150') - .2, .3));
+    dashedPath(route, ap(t, V('drake') - .1, 1.6), ad, '#fff'); const [sx, sy] = moveAlong(route, ap(t, V('drake'), 2.2)); ship(sx, sy, .35, ad, t, { kind: 'carrack', flag: 'uk', flip: true });
+    pill('пролив Дрейка', ...P(-64, -57.6), 40, ad, { line: '#fff' });
+    yearTag('1982', W / 2, H * .16, a * ap(t, V('y150') - .2, .3) * (1 - ap(t, V('km') - .3, .3)), 140);
+    const ai = a * ap(t, V('inv') - .2, .3) * (1 - ap(t, V('km') - .3, .3)); const [bx, by] = P(-66, -47), [gx, gy] = P(...FC);
+    region(SH.ARG, ARC, ai * .6, { fill: .3 }); straightArrow(bx, by, gx - 40, gy - 20, eout(ap(t, V('inv'), .8)), ai, ARC, 16); flag('ar', gx, gy - 60, 80, ai * ap(t, V('inv') + .6, .3), 1, t);
+    const ak = a * ap(t, V('km') - .1, .4) * (1 - ap(t, V('brit2') - .4, .3)); const [ux, uy] = P(...LON), [g2x, g2y] = P(...FC);
+    dash(ux, uy, g2x, g2y, ap(t, V('km'), 1), ak, '#fff'); flag('uk', ux, uy - 40, 70, ak, 1, t); flag('ar', g2x, g2y - 40, 60, ak * (1 - ap(t, V('d74') - .2, .3)), 1, t);
+    bigNum('13 000 км', H * .22, 120, ak * (1 - ap(t, V('lady') - .3, .3)), '#fff', 'от Лондона');
+    stamp('ОШИБКА', W / 2, H * .4, ak * ap(t, V('wrong') - .1, .3) * (1 - ap(t, V('lady') - .3, .3)));
+    pill('«Железная леди» — Маргарет Тэтчер', W / 2, H * .16, 40, ak * ap(t, V('lady') - .2, .3) * (1 - ap(t, V('d74') - .3, .3)), { line: UKC });
+    for (let k = 0; k < 3; k++) { const kk = clamp(ap(t, V('fleet') - .2 + k * .25, 2.4)); const x = lerp(ux, g2x, eout(kk)) + (k - 1) * 40, y = lerp(uy, g2y, eout(kk)); ship(x, y, .3, ak * ap(t, V('fleet') - .3 + k * .25, .3), t, { kind: 'carrack', flag: 'uk', flip: true }); }
+    bigNum('74 дня', H * .22, 130, ak * ap(t, V('d74') - .2, .3), UKC, 'боёв');
+    const af = a * ap(t, V('brit2') - .3, .4); flagFill(SH.FLK, 'uk', af);
+    head('Снова британские', af * (1 - ap(t, V('ref') - .3, .3)), UKC, H * .16, 76);
+    yearTag('2013 · референдум', W / 2, H * .16, af * ap(t, V('ref') - .2, .3), 84);
+    bigNum('99,8%', H * .29, 150, af * ap(t, V('pct') - .2, .3), BR.acc, 'за то, чтобы остаться с Британией'); }
+  captions(t); logoCenter(t < V('cta') ? .32 : 0); ctaQuiz(t); endCard3(t, V('vend') + .5, 'Больше тем к ЕНТ —', 'ссылка в шапке профиля');
+}
+window.ready = boot(['world']);
+</script></body></html>

@@ -69,3 +69,42 @@ function endCard3(t, t0, l1, l2, bg = BR.navy) {
 }
 // keep map pills inside the safe area: away from side edges and off the caption line
 { const _p0 = pill; pill = function (s, x, y, ...r) { const m = Math.min(W / 2, tw(s, r[0] || 40, 'MB') / 2 + 50); x = Math.max(m, Math.min(W - m, x)); if (Math.abs(y - H * .69) < 70) y = H * .69 - 90; return _p0(s, x, y, ...r); }; }
+// CYPRUS: three flip cards 3% / 36% / 4% (needs beats n3, n36, n4), then the link
+function ctaNums(t) {
+  const t0 = V('cta'); if (!dim(t, t0, .75)) return; const tl = V('link') - .9, out = fadeOut(t, tl);
+  if (out > 0) { const p1 = eout(ap(t, t0, .5)); ctx.save(); ctx.globalAlpha = p1 * out; txt('Запомни', W / 2, H * .2, 110, '#fff', 'MB', { shadow: 'rgba(254,179,0,.5)', blur: 30, dy: 0 }); txt('три цифры', W / 2, H * .2 + 100, 70, BR.acc, 'MB'); ctx.restore();
+    const C = [['3%', 'британские базы', '#5DA9FF', 'n3'], ['36%', 'Северный Кипр', '#FF4B4B', 'n36'], ['4%', 'Зелёная линия', '#3DDC84', 'n4']];
+    C.forEach(([n, l, col, k], i) => { const f = ap(t, V(k) - .15, .45); if (f <= 0) return; const y = H * .38 + i * 190, sx = Math.abs(Math.cos((1 - ease(f)) * Math.PI / 2));
+      ctx.save(); ctx.globalAlpha = out; ctx.translate(W / 2, y); ctx.scale(Math.max(.02, sx), 1); rr(-380, -78, 760, 156, 34); ctx.fillStyle = 'rgba(10,14,40,.92)'; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = col; ctx.stroke();
+      txt(n, -220, 6, 92, col, 'MB', { blur: 0, dy: 0 }); txt(l, 110, 6, 50, '#fff', 'MX', { blur: 0, dy: 0 }); ctx.restore(); }); }
+  const p2 = ap(t, tl + .2, .45); if (p2 > 0) { ctx.save(); ctx.globalAlpha = p2; ctx.translate(0, (1 - eout(p2)) * 40); txt('Больше разборов', W / 2, H * .34, 84, '#fff', 'MB'); txt('к ЕНТ', W / 2, H * .34 + 110, 110, BR.acc, 'MB', { shadow: 'rgba(254,179,0,.5)', blur: 30, dy: 0 }); ctx.restore(); linkPill(t, tl + .5, H * .58, 'в шапке профиля', H * .18); }
+}
+// GREENLAND: a «Подписаться» button clicked by a cursor, bell rings, then the link
+function ctaSub(t) {
+  const t0 = V('cta'); if (!dim(t, t0, .72)) return; const tl = V('link') - 1.1, out = fadeOut(t, tl), tc = t0 + 1.1;
+  if (out > 0) { const p = back(ap(t, t0, .5)), done = t > tc, press = 1 - .08 * Math.max(0, 1 - Math.abs(t - tc) / .15);
+    ctx.save(); ctx.globalAlpha = out; ctx.translate(W / 2, H * .4); ctx.scale(p * press, p * press); const s = done ? 'Вы подписаны ✓' : 'Подписаться', w = 640;
+    rr(-w / 2, -80, w, 160, 80); ctx.fillStyle = done ? '#3a3f55' : '#FF3B5C'; ctx.shadowColor = done ? 'rgba(0,0,0,.4)' : 'rgba(255,59,92,.6)'; ctx.shadowBlur = 40; ctx.fill(); ctx.shadowBlur = 0; txt(s, 0, 6, 70, '#fff', 'MB', { blur: 0, dy: 0 }); ctx.restore();
+    // bell
+    const rb = done ? Math.sin((t - tc) * 22) * Math.exp(-(t - tc) * 2.2) * .5 : 0, pb = back(ap(t, t0 + .2, .5));
+    ctx.save(); ctx.globalAlpha = out; ctx.translate(W / 2, H * .22); ctx.scale(pb * 1.6, pb * 1.6); ctx.rotate(rb); ctx.fillStyle = BR.acc; ctx.shadowColor = BR.acc; ctx.shadowBlur = done ? 30 : 10;
+    ctx.beginPath(); ctx.moveTo(-50, 40); ctx.quadraticCurveTo(-46, -50, 0, -56); ctx.quadraticCurveTo(46, -50, 50, 40); ctx.lineTo(62, 54); ctx.lineTo(-62, 54); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 64, 14, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(0, -60, 9, 0, 7); ctx.fill(); ctx.restore();
+    // cursor
+    const k = ease(ap(t, t0 + .3, .8)), cx = lerp(W * .9, W * .62, k), cy = lerp(H * .62, H * .43, k);
+    ctx.save(); ctx.globalAlpha = out * clamp(ap(t, t0 + .2, .3)); ctx.translate(cx, cy); ctx.scale(1.6, 1.6); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#111'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 48); ctx.lineTo(12, 37); ctx.lineTo(21, 56); ctx.lineTo(29, 52); ctx.lineTo(20, 34); ctx.lineTo(36, 34); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    const p1 = ap(t, tc + .2, .4); ctx.save(); ctx.globalAlpha = p1 * out; txt('чтобы не пропустить', W / 2, H * .53, 54, '#fff', 'MX'); txt('новые истории о странах', W / 2, H * .53 + 74, 58, BR.acc, 'MB'); ctx.restore(); }
+  const p2 = ap(t, tl + .2, .45); if (p2 > 0) { ctx.save(); ctx.globalAlpha = p2; ctx.translate(0, (1 - eout(p2)) * 40); txt('Подготовка', W / 2, H * .34, 96, '#fff', 'MB'); txt('к ЕНТ', W / 2, H * .34 + 116, 120, BR.acc, 'MB', { shadow: 'rgba(254,179,0,.5)', blur: 30, dy: 0 }); ctx.restore(); linkPill(t, V('link') + .1, H * .6, 'по ссылке в шапке', H * .18); }
+}
+// FALKLANDS: quiz card, the right answer (Франция, 1764) lights up, then the link
+function ctaQuiz(t) {
+  const t0 = V('cta'); if (!dim(t, t0, .75)) return; const tl = V('link') - .9, out = fadeOut(t, tl), ta = V('link') - 2.2;
+  if (out > 0) { const p1 = eout(ap(t, t0, .5)); ctx.save(); ctx.globalAlpha = p1 * out; ctx.translate(0, (1 - p1) * 30);
+    txt('Проверь себя', W / 2, H * .17, 100, BR.acc, 'MB', { shadow: 'rgba(254,179,0,.5)', blur: 30, dy: 0 }); txt('Кто первым основал', W / 2, H * .25, 58, '#fff', 'MX'); txt('поселение на островах?', W / 2, H * .25 + 72, 58, '#fff', 'MX'); ctx.restore();
+    [['A', 'Британия', 'gb'], ['B', 'Франция', 'fr'], ['C', 'Испания', 'es']].forEach(([L, s, f], i) => { const k = back(ap(t, t0 + .5 + i * .25, .45)); if (k <= 0) return; const ok = i === 1 && t > ta, bad = i !== 1 && t > ta;
+      ctx.save(); ctx.globalAlpha = out * (bad ? .45 : 1); ctx.translate(W / 2, H * .41 + i * 160); ctx.scale(k, k); rr(-380, -62, 760, 124, 62); ctx.fillStyle = ok ? '#1aa34a' : 'rgba(15,20,55,.92)'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = ok ? '#7dff9e' : 'rgba(255,255,255,.6)'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(-310, 0, 42, 0, 7); ctx.fillStyle = ok ? '#fff' : BR.acc; ctx.fill(); txt(L, -310, 4, 50, ok ? '#1aa34a' : BR.navy, 'MB', { blur: 0, dy: 0 });
+      txt(s, 10, 4, 62, '#fff', 'MB', { blur: 0, dy: 0 }); if (ok) txt('✓ 1764', 250, 4, 44, '#fff', 'MB', { blur: 0, dy: 0 }); ctx.restore(); }); }
+  const p2 = ap(t, tl + .2, .45); if (p2 > 0) { ctx.save(); ctx.globalAlpha = p2; ctx.translate(0, (1 - eout(p2)) * 40); txt('Больше тем', W / 2, H * .34, 96, '#fff', 'MB'); txt('к ЕНТ', W / 2, H * .34 + 116, 120, BR.acc, 'MB', { shadow: 'rgba(254,179,0,.5)', blur: 30, dy: 0 }); ctx.restore(); linkPill(t, tl + .5, H * .6, 'в шапке профиля', H * .18); }
+}
