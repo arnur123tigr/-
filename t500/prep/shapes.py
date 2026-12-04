@@ -52,3 +52,6 @@ C={d['ADM0_A3']:g for d,g in rd('ne_10m_admin_0_countries')}
 S['kaz']=polys(C['KAZ'],0.01,0.01)
 json.dump(S,open('../eng/shapes.json','w'),separators=(',',':'))
 import os; print(os.path.getsize('../eng/shapes.json'), {k:len(v) for k,v in S.items()}, sum(len(r) for r in S['land']))
+# modern country borders (drawn on every map style)
+S['countries']=[{'a':a3,'r':r} for a3,g in C.items() if g.intersects(BBL) for r in [polys(g,0.02,0.02,BBL)] if r]
+json.dump(S,open('../eng/shapes.json','w'),separators=(',',':'))

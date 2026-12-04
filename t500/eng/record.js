@@ -7,7 +7,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, decodeURICom
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 540, height: 960 } });
   p.on('pageerror', e => console.log('ERR', e.message));
-  await p.goto(`http://localhost:${srv.address().port}/scene.html?ep=${ep}&lang=${lang}`); await p.waitForFunction(() => window.ready, null, { timeout: 180000 });
+  await p.goto(`http://localhost:${srv.address().port}/scene.html?ep=${ep}&lang=${lang}&style=${process.env.STYLE || ''}`); await p.waitForFunction(() => window.ready, null, { timeout: 180000 });
   const end = await p.evaluate(() => window.END);
   fs.writeFileSync(path.resolve(root, out) + '.cues.json', JSON.stringify(await p.evaluate(() => window.CUES)));
   const i0 = Math.round(+(process.argv[4] || 0) * fps), i1 = Math.round(Math.min(end, +(process.argv[5] || end)) * fps);

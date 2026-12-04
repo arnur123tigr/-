@@ -7,7 +7,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, decodeURICom
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 540, height: 960 } });
   p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => console.log('LOG', m.text()));
-  await p.goto(`http://localhost:${srv.address().port}/scene.html?ep=${ep}&lang=${lang}`); await p.waitForFunction(() => window.ready, null, { timeout: 120000 });
+  await p.goto(`http://localhost:${srv.address().port}/scene.html?ep=${ep}&lang=${lang}&style=${process.env.STYLE || ''}`); await p.waitForFunction(() => window.ready, null, { timeout: 120000 });
   fs.mkdirSync(od, { recursive: true });
   for (const t of ts.split(',').map(Number)) {
     const t0 = Date.now(); const url = await p.evaluate(async t => { await render(t); return document.getElementById('c').toDataURL('image/jpeg', .9); }, t);
