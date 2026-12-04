@@ -19,7 +19,7 @@ const Q = new URLSearchParams(location.search), LANG = Q.get('lang') || 'kk', KK
 const [VO, SH] = await Promise.all([fetch(`vo/ep${EP}_${LANG}.json`).then(r => r.json()), fetch('shapes.json').then(r => r.json())]);
 const EPM = (await import(`./ep/ep${EP}.js`)).default;
 const loadImg = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
-const STYLE = +(Q.get('style') || EPM.style || 1);    // 1 beige · 2 light satellite · 3 dark satellite · 4 political · 5 grey relief
+const STYLE = +(Q.get('style') || EPM.style || 6);    // 1 beige · 2 light satellite · 3 dark satellite · 4 political · 5 grey relief
 const STY_IMG = { 1: ['base.jpg', 'base0.jpg'], 2: ['img/sty/satL48.jpg', 'img/sty/satL8.jpg'], 3: ['img/sty/satD48.jpg', 'img/sty/satD8.jpg'], 4: ['base.jpg', 'base0.jpg'], 5: ['img/sty/rel.jpg', 'img/sty/rel0.jpg'], 6: ['img/sty/geo48.jpg', 'img/sty/geo8.jpg'] }[STYLE];
 const [BASE, BASE0, LOGO0, LOGOW, ...CLOUD_SPR] = await Promise.all([loadImg(STY_IMG[0]), loadImg(STY_IMG[1]), loadImg('brand/logo_navy_transparent.png'), loadImg('brand/logo_white_transparent.png'), ...[0, 1, 2, 3, 4, 5].map(i => loadImg(`img/cloud${i}.png`))]);
 for (const f of ['500 40px IN', '600 40px IN', '700 40px IN', '800 40px IN', '700 40px IT', '800 40px IT', '900 40px IT'])
