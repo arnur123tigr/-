@@ -65,8 +65,8 @@ META = {
 }
 # slots measured from the reference (1080x1920 world): eye x, eye y, eye-to-chin; draw order = list order
 SLOTS = [
- ('halel', 108, 790, 118), ('zhansha', 378, 770, 125), ('dulatov', 675, 792, 118), ('tynyshpaev', 958, 800, 112),
- ('bukeikhan', 150, 1188, 225), ('shokay', 905, 1270, 165), ('baitursynov', 527, 1242, 350),
+ ('halel', 135, 790, 84), ('zhansha', 390, 775, 88), ('dulatov', 665, 790, 84), ('tynyshpaev', 940, 798, 80),
+ ('bukeikhan', 165, 1185, 150), ('shokay', 912, 1250, 115), ('baitursynov', 530, 1250, 255),
 ]
 BACK_N = 4   # first 4 slots are the back row (own parallax layer)
 # eye bars: slot index, appear time (taken frame by frame from the reference)
@@ -86,12 +86,25 @@ def gray(im, key=''):
     rgb.putalpha(a.filter(ImageFilter.GaussianBlur(1.2)))
     return rgb
 
+def trim_body(im, fx, fy, cy):
+    # keep head + narrow shoulders so neighbours are not covered (like the reference cut-outs)
+    w, h = im.size; f = (cy - fy) * h; ex = fx * w; chin = cy * h
+    m = Image.new('L', (w, h), 0); d = ImageDraw.Draw(m)
+    top_hw = f * 1.25; low_hw = f * 2.1
+    d.polygon([(ex - top_hw, 0), (ex + top_hw, 0), (ex + top_hw, chin), (ex + low_hw, chin + f * 1.4), (ex + low_hw, h),
+               (ex - low_hw, h), (ex - low_hw, chin + f * 1.4), (ex - top_hw, chin)], fill=255)
+    m = m.filter(ImageFilter.GaussianBlur(max(2, f * 0.03)))
+    from PIL import ImageChops
+    im.putalpha(ImageChops.multiply(im.getchannel('A'), m))
+    return im
+
 SS = 2.0   # world supersampling for the collage layers
 def build_layer(slots, bottom_shade):
     world = Image.new('RGBA', (int(W * SS), int(H * SS)), (0, 0, 0, 0))
     for key, ex, ey, fh in slots:
         im = gray(Image.open(D + f'/cut/{key}.png').convert('RGBA'), key)
         fx, fy, cy = META[key]
+        im = trim_body(im, fx, fy, cy)
         sc = fh * SS / ((cy - fy) * im.height)
         nw, nh = int(im.width * sc), int(im.height * sc)
         im = im.resize((nw, nh), Image.LANCZOS)
@@ -231,48 +244,27 @@ def intro_cards(img, t):
 
 # ---------- end: profile header (replaces the film poster) ----------
 LOGO = Image.open('/mnt/project-files/references/brand/logo_white_transparent.png').convert('RGBA')
+INSTA = Image.open(D + '/assets/insta_header.png').convert('RGB')
+CTA = 'Толығырақ — профиль шапкасындағы сілтемеде'
 def profile_end(img, t):
+    # caption + screenshot of the JAS Instagram profile (replaces the film poster)
     k0 = t - 14.33
-    lay = Image.new('RGBA', (W, H), (12, 12, 20, 255)); img.alpha_composite(lay)
-    # header slides down from the top like a profile being scrolled into view
-    slide = ease(k0 / 0.45)
-    oy = int(-700 * (1 - slide)) + int(10 * math.sin(k0 * 2))
-    hd = Image.new('RGBA', (W, 900), (0, 0, 0, 0)); d = ImageDraw.Draw(hd)
-    d.rounded_rectangle((60, 40, W - 60, 860), 44, fill=(24, 22, 40, 255), outline=(60, 56, 90, 255), width=3)
-    # avatar
-    av = Image.new('RGBA', (260, 260), (0, 0, 0, 0)); ad = ImageDraw.Draw(av)
-    ad.ellipse((0, 0, 259, 259), fill=(19, 11, 84, 255), outline=(254, 179, 0, 255), width=8)
-    lg = LOGO.resize((170, int(170 * LOGO.height / LOGO.width)), Image.LANCZOS)
-    av.alpha_composite(lg, ((260 - lg.width) // 2, (260 - lg.height) // 2))
-    hd.alpha_composite(av, (110, 110))
-    d.text((420, 235), 'JAS EDUCATION', font=F(70), fill=(255, 255, 255, 255), anchor='lm')
-    for i, (n, l) in enumerate([('★', 'тарих'), ('★', 'ҰБТ'), ('★', 'білім')]):
-        pass
-    # link pill (the target)
-    pulse = 1 + 0.06 * max(0, math.sin((k0 - 0.7) * 9)) if k0 > 0.7 else 1
-    pw, ph = int(700 * pulse), int(110 * pulse)
-    px, py = W // 2 - pw // 2, 470 - ph // 2
-    d.rounded_rectangle((px, py, px + pw, py + ph), ph // 2, fill=(254, 179, 0, 255))
-    d.text((W // 2, 470), 'СІЛТЕМЕ', font=F(int(60 * pulse)), fill=(19, 11, 84, 255), anchor='mm')
-    d.text((W // 2, 640), 'Толығырақ — профиль шапкасындағы сілтемеде', font=fit('Толығырақ — профиль шапкасындағы сілтемеде', 860, 46), fill=(255, 255, 255, 255), anchor='mm')
-    img.alpha_composite(hd, (0, 360 + oy))
-    # tapping finger/ring on the link
-    if k0 > 0.75:
-        kk = (k0 - 0.75) % 0.9 / 0.9
-        r = int(40 + 120 * kk)
-        rl = Image.new('RGBA', (W, H), (0, 0, 0, 0)); rd = ImageDraw.Draw(rl)
-        cx, cy = W // 2 + 265, 360 + oy + 470
-        rd.ellipse((cx - r, cy - r, cx + r, cy + r), outline=(255, 255, 255, int(220 * (1 - kk))), width=8)
-        rd.ellipse((cx - 30, cy - 30, cx + 30, cy + 30), fill=(255, 255, 255, 200))
-        img.alpha_composite(rl)
-    # arrow pointing up toward the header from below
-    a = int(255 * ease((k0 - 0.3) / 0.3))
-    if a > 0:
-        d2 = ImageDraw.Draw(img)
-        bob = int(16 * math.sin(k0 * 8))
-        for i in range(3):
-            y = 1360 + i * 70 + bob
-            d2.line([(W / 2 - 70, y + 60), (W / 2, y), (W / 2 + 70, y + 60)], fill=(254, 179, 0, int(a * (1 - i * .3))), width=16)
+    img.alpha_composite(Image.new('RGBA', (W, H), (10, 10, 14, 255)))
+    a = ease(k0 / 0.35)
+    sc = 1.0 + 0.03 * clamp(k0 / 2.4)
+    cw = int(940 * sc); ch = int(cw * INSTA.height / INSTA.width)
+    card = INSTA.resize((cw, ch), Image.LANCZOS).convert('RGBA')
+    m = Image.new('L', (cw, ch), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, cw - 1, ch - 1), 36, fill=int(255 * a))
+    card.putalpha(m)
+    y = int(560 + 120 * (1 - a))
+    sh = Image.new('RGBA', (cw + 120, ch + 120), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle((60, 60, cw + 60, ch + 60), 36, fill=(0, 0, 0, int(170 * a)))
+    sh = sh.filter(ImageFilter.GaussianBlur(26))
+    img.alpha_composite(sh, ((W - cw) // 2 - 60, y - 45)); img.alpha_composite(card, ((W - cw) // 2, y))
+    f = fit(CTA, 960, 62)
+    ta = int(255 * ease((k0 - 0.1) / 0.3))
+    if ta > 0:
+        shadow_text(img, (W / 2, 420 + int(30 * (1 - ta / 255))), CTA, f, (255, 255, 255), alpha=ta)
 
 def bar_screen(si, z, cx, cy):
     key, ex, ey, fh = SLOTS[si]
