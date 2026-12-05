@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;900&display=block" rel="stylesheet">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script></head><body>
+<script type="module">
+import { render3d, overlay, og, caption, logo, endCard, loadLogo, FX, W, H } from './engine.js';
+const EP = new URLSearchParams(location.search).get('ep') || '1';
+const M = await import(`./ep${EP}.js`);
+const WORDS = await (await fetch(`./words${EP}.json`)).json();
+await loadLogo('./logo.png');
+await document.fonts.load('900 96px Montserrat', 'ҚАЛАЙША әғқңөұүһі 0123456789%');
+await document.fonts.load('700 26px Montserrat', 'абв');
+window.TOTAL = M.TOTAL;
+window.renderAt = (t) => {
+  const fx = M.frame(t); render3d(); fx.forEach((f) => f());
+  if (t < M.END_AT) { const w = WORDS.find((x) => t >= x[0] - .02 && t < x[1] + .12); if (w) caption(w[2].replace(/[.,:;!]/g, ''), t - w[0]); logo(); }
+  else endCard((t - M.END_AT) / .35, t, M.CTA);
+  return overlay;
+};
+window.__ready = true;
+</script></body></html>
