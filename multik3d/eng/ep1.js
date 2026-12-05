@@ -215,7 +215,7 @@ at(0, 5.3, (t) => { show('gym'); setLight(LGT.gym); setSky(null);
   POST.focus.value = 2.5; POST.coc.value = 9;
   fx(() => { const [x, y] = proj([0, 1.45, -1.6]); const k = clamp((t - .25) / .9);
     if (t > .25 && t < 2.9) { const s = .4 + .9 * easeOut(k), yy = y - 420 * easeOut(k); const a = t > 2.4 ? 1 - (t - 2.4) / .5 : 1;
-      og.save(); og.globalAlpha = a; og.translate(x, Math.max(yy, 330)); og.scale(s, s); og.font = '900 260px Montserrat'; og.textAlign = 'center'; og.textBaseline = 'middle'; og.lineJoin = 'round'; og.lineWidth = 22; og.strokeStyle = PLUM; og.strokeText('95%', 0, 0); og.fillStyle = '#FEB300'; og.fillText('95%', 0, 0); og.restore(); }
+      og.save(); og.globalAlpha = a; og.translate(x, Math.max(yy, 330)); og.scale(s, s); og.font = '900 260px Montserrat'; og.textAlign = 'center'; og.textBaseline = 'middle'; og.lineJoin = 'round'; og.lineWidth = 22; og.strokeStyle = PLUM; og.strokeText('95%', 0, 0); og.fillStyle = '#FEB300'; og.fillText('95%', 0, 0); og.font = '900 64px Montserrat'; og.lineWidth = 14; og.strokeText('ОДАҚ ҮШІН', 0, 175); og.fillStyle = '#fff'; og.fillText('ОДАҚ ҮШІН', 0, 175); og.restore(); }
     if (t > 2.4) FX.snow(t, 60, .8, clamp((t - 2.4) * 2) * .9);
     if (t > .25 && t < .55) FX.flash((.55 - t) * 2);
     if (t > 4.2 && t < 4.6) FX.flash((4.6 - t) * 2); if (t > 4.2) FX.stars(W / 2, H * .38, t - 4.2, 6, 260); });
