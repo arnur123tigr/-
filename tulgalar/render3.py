@@ -86,43 +86,58 @@ def gray(im, key=''):
     rgb.putalpha(a.filter(ImageFilter.GaussianBlur(1.2)))
     return rgb
 
-def trim_body(im, fx, fy, cy):
-    # keep head + narrow shoulders so neighbours are not covered (like the reference cut-outs)
-    w, h = im.size; f = (cy - fy) * h; ex = fx * w; chin = cy * h
-    m = Image.new('L', (w, h), 0); d = ImageDraw.Draw(m)
-    top_hw = f * 1.25; low_hw = f * 2.1
-    d.polygon([(ex - top_hw, 0), (ex + top_hw, 0), (ex + top_hw, chin), (ex + low_hw, chin + f * 1.4), (ex + low_hw, h),
-               (ex - low_hw, h), (ex - low_hw, chin + f * 1.4), (ex - top_hw, chin)], fill=255)
-    m = m.filter(ImageFilter.GaussianBlur(max(2, f * 0.03)))
-    from PIL import ImageChops
-    im.putalpha(ImageChops.multiply(im.getchannel('A'), m))
-    return im
+BODY = {'back': 1.35, 'mid': 2.1, 'front': 9.0}   # keep this many face-heights below the chin (straight cut like a photo)
+def trim_body(im, fx, fy, cy, keep):
+    w, h = im.size; f = (cy - fy) * h
+    y = int(min(h, cy * h + f * keep))
+    return im.crop((0, 0, w, y))
 
 SS = 2.0   # world supersampling for the collage layers
-def build_layer(slots, bottom_shade):
+def make_sprite(i, key, ex, ey, fh):
+    im = gray(Image.open(D + f'/cut/{key}.png').convert('RGBA'), key)
+    fx, fy, cy = META[key]
+    keep = BODY['back'] if i < BACK_N else (BODY['front'] if key == 'baitursynov' else BODY['mid'])
+    im = trim_body(im, fx, fy, cy, keep)
+    sc = fh * SS / ((cy - fy) * Image.open(D + f'/cut/{key}.png').height)
+    nw, nh = int(im.width * sc), int(im.height * sc)
+    im = im.resize((nw, nh), Image.LANCZOS)
+    if sc > 1.6: im = im.filter(ImageFilter.UnsharpMask(3, 70, 2))
+    pad = int(40 * SS)
+    spr = Image.new('RGBA', (nw + 2 * pad, nh + 2 * pad), (0, 0, 0, 0))
+    sh = Image.new('RGBA', im.size, (0, 0, 0, 0)); sh.putalpha(im.getchannel('A').point(lambda v: int(v * .55)))
+    spr.alpha_composite(sh, (pad + 10, pad + 14)); spr = spr.filter(ImageFilter.GaussianBlur(9 * SS))
+    spr.alpha_composite(im, (pad, pad))
+    x = int(ex * SS - fx * nw) - pad; y = int(ey * SS - fy * Image.open(D + f'/cut/{key}.png').height * sc) - pad
+    return spr, x, y
+SPRITES = [make_sprite(i, *sl) for i, sl in enumerate(SLOTS)]
+_rp = random.Random(7)
+PHASE = [(_rp.uniform(0, 6.3), _rp.uniform(0, 6.3), _rp.uniform(0.55, 0.9), _rp.uniform(0.45, 0.8)) for _ in SLOTS]
+
+def wobble(i, t):
+    # each photo floats a little on its own (world px)
+    p1, p2, w1, w2 = PHASE[i]
+    amp = 5.0 if i < BACK_N else 7.0
+    return amp * math.sin(t * w1 * 2 * math.pi * 0.5 + p1), amp * 0.8 * math.sin(t * w2 * 2 * math.pi * 0.5 + p2)
+
+def layer(t, idx, bottom_shade):
     world = Image.new('RGBA', (int(W * SS), int(H * SS)), (0, 0, 0, 0))
-    for key, ex, ey, fh in slots:
-        im = gray(Image.open(D + f'/cut/{key}.png').convert('RGBA'), key)
-        fx, fy, cy = META[key]
-        im = trim_body(im, fx, fy, cy)
-        sc = fh * SS / ((cy - fy) * im.height)
-        nw, nh = int(im.width * sc), int(im.height * sc)
-        im = im.resize((nw, nh), Image.LANCZOS)
-        if sc > 1.6: im = im.filter(ImageFilter.UnsharpMask(3, 70, 2))
-        x = int(ex * SS - fx * nw); y = int(ey * SS - fy * nh)
-        sh = Image.new('RGBA', im.size, (0, 0, 0, 0)); sh.putalpha(im.getchannel('A').point(lambda v: int(v * .55)))
-        sh = sh.filter(ImageFilter.GaussianBlur(18 * SS / 2))
-        world.alpha_composite(sh, (x + 10, y + 14))
-        world.alpha_composite(im, (x, y))
+    for i in idx:
+        spr, x, y = SPRITES[i]; dx, dy = wobble(i, t)
+        world.alpha_composite(spr, (int(x + dx * SS), int(y + dy * SS)))
     if bottom_shade:
-        g = Image.linear_gradient('L').resize((world.width, world.height))
-        shade = Image.new('RGBA', world.size, (10, 8, 8, 255))
-        shade.putalpha(g.point(lambda v: int(255 * clamp((v / 255 - 0.93) / 0.07) * 0.6)))
-        shade.putalpha(Image.composite(shade.getchannel('A'), Image.new('L', world.size, 0), world.getchannel('A')))
-        world.alpha_composite(shade)
+        world.alpha_composite(SHADE_MASK_LAYER(world))
     return world
-BACK = build_layer(SLOTS[:BACK_N], False)
-FRONT = build_layer(SLOTS[BACK_N:], True)
+
+_shade = None
+def SHADE_MASK_LAYER(world):
+    global _shade
+    if _shade is None:
+        g = Image.linear_gradient('L').resize(world.size)
+        _shade = g.point(lambda v: int(255 * clamp((v / 255 - 0.93) / 0.07) * 0.6))
+    sh = Image.new('RGBA', world.size, (10, 8, 8, 255))
+    from PIL import ImageChops
+    sh.putalpha(ImageChops.multiply(_shade, world.getchannel('A')))
+    return sh
 
 T_WORLD = 0.35
 def camera(t):
@@ -215,30 +230,35 @@ def titles(img, t):
         x, y = (W - lay.width) // 2, 485 - lay.height // 2
         img.alpha_composite(sh, (x + 3, y + 5)); img.alpha_composite(lay, (x, y))
 
-CARD_SRC = {'zhansha': 'src_alash/zhansha.jpg', 'dulatov': 'src_alash/dulatov.jpg'}
 _cards = {}
 def card_img(key):
     if key not in _cards:
-        im = ImageOps.grayscale(Image.open(D + '/' + CARD_SRC[key]).convert('RGB'))
-        im = ImageOps.autocontrast(im, cutoff=1)
-        im = im.crop((0, int(im.height * .04), im.width, int(im.height * .62))).convert('RGB')
+        im = gray(Image.open(D + f'/cut/{key}.png').convert('RGBA'), key)
+        fx, fy, cy = META[key]
+        im = trim_body(im, fx, fy, cy, 2.4)
+        d = ImageDraw.Draw(im); lw = max(4, im.height // 90)
+        a = im.getchannel('A')
+        edge = Image.new('RGBA', im.size, (0, 0, 0, 0)); ImageDraw.Draw(edge).rectangle((0, im.height - lw, im.width, im.height), fill=(215, 215, 215, 255))
+        edge.putalpha(Image.composite(edge.getchannel('A'), Image.new('L', im.size, 0), a))
+        im.alpha_composite(edge)
         _cards[key] = im
     return _cards[key]
 
+T_CARDS = 0.07
 def intro_cards(img, t):
-    # 0-0.35: two rectangular photo cards (the back-row men 2 and 3) fly out from very close
-    k = clamp(t / T_WORLD)
+    # 0.07-0.35: two cut-out photos (back-row men 2 and 3) fly out from very close
+    if t < T_CARDS: return
+    k = clamp((t - T_CARDS) / (T_WORLD - T_CARDS))
     sc = 1 + 1.7 * (1 - k) ** 1.5
     blur = 16 * (1 - k) ** 2
-    for key, ox, oy, cw0 in [('dulatov', 800, 1060, 620), ('zhansha', 360, 760, 680)]:
+    for key, ox, oy, cw0 in [('dulatov', 800, 1000, 560), ('zhansha', 360, 760, 640)]:
         card = card_img(key)
         cw = int(cw0 * sc); ch = int(cw * card.height / card.width)
         c = card.resize((cw, ch), Image.BILINEAR)
-        d = ImageDraw.Draw(c); d.rectangle((0, 0, cw - 1, ch - 1), outline=(170, 170, 170), width=max(3, int(5 * sc)))
         sh = Image.new('RGBA', (cw + 80, ch + 80), (0, 0, 0, 0))
-        ImageDraw.Draw(sh).rectangle((40, 40, cw + 40, ch + 40), fill=(0, 0, 0, 150)); sh = sh.filter(ImageFilter.GaussianBlur(20))
+        m = c.getchannel('A').point(lambda v: int(v * .6)); shl = Image.new('RGBA', c.size, (0, 0, 0, 255)); shl.putalpha(m)
+        sh.alpha_composite(shl, (40, 40)); sh = sh.filter(ImageFilter.GaussianBlur(18))
         x = int(W / 2 + (ox - W / 2) * sc - cw / 2); y = int(H / 2 + (oy - H / 2) * sc - ch / 2)
-        c = c.convert('RGBA')
         if blur > 0.5: c = c.filter(ImageFilter.GaussianBlur(blur))
         img.alpha_composite(sh, (x - 25, y - 15)); img.alpha_composite(c, (x, y))
 
@@ -266,8 +286,9 @@ def profile_end(img, t):
     if ta > 0:
         shadow_text(img, (W / 2, 420 + int(30 * (1 - ta / 255))), CTA, f, (255, 255, 255), alpha=ta)
 
-def bar_screen(si, z, cx, cy):
+def bar_screen(si, z, cx, cy, t=0):
     key, ex, ey, fh = SLOTS[si]
+    dx, dy = wobble(si, t); ex += dx; ey += dy
     if si < BACK_N: z, cx, cy = layer_cam(z, cx, cy, BACK_F)
     sx, sy = to_screen(ex, ey, z, cx, cy)
     return sx, sy, fh * 1.55 * z, fh * 0.31 * z
@@ -285,15 +306,15 @@ def frame(t):
     bz = 1 + (z - 1) * 0.3
     view(img, BG.convert('RGBA'), BGS, bz, W / 2 + (cx - W / 2) * .3, H / 2 + (cy - H / 2) * .3)
     zb, cxb, cyb = layer_cam(z, cx, cy, BACK_F)
-    view(img, BACK, SS, zb, cxb, cyb, blur=3 * (1 - clamp((t - T_WORLD) / 0.4)))
+    view(img, layer(t, range(BACK_N), False), SS, zb, cxb, cyb, blur=3 * (1 - clamp((t - T_WORLD) / 0.4)))
     fblur = 14 * (1 - clamp((t - T_WORLD) / 0.3)) ** 1.5
-    view(img, FRONT, SS, z, cx, cy, blur=fblur)
+    view(img, layer(t, range(BACK_N, len(SLOTS)), True), SS, z, cx, cy, blur=fblur)
     # eye bars
     rnd = random.Random(int(t * 30))
     for si, ta in BARS:
         if t < ta: continue
         p = (t - ta) / 0.2
-        sx, sy, bw, bh = bar_screen(si, z, cx, cy)
+        sx, sy, bw, bh = bar_screen(si, z, cx, cy, t)
         alpha, gl = 1.0, 0.0
         if t >= T_BARS_OFF:
             kk = (t - T_BARS_OFF) / 0.45
