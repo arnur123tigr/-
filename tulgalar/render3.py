@@ -65,8 +65,8 @@ META = {
 }
 # slots measured from the reference (1080x1920 world): eye x, eye y, eye-to-chin; draw order = list order
 SLOTS = [
- ('halel', 135, 790, 84), ('zhansha', 390, 775, 88), ('dulatov', 665, 790, 84), ('tynyshpaev', 940, 798, 80),
- ('bukeikhan', 165, 1185, 150), ('shokay', 912, 1250, 115), ('baitursynov', 530, 1250, 255),
+ ('halel', 135, 860, 112), ('zhansha', 405, 850, 112), ('dulatov', 675, 860, 112), ('tynyshpaev', 945, 865, 108),
+ ('bukeikhan', 178, 1345, 150), ('shokay', 902, 1350, 150), ('baitursynov', 540, 1365, 165),
 ]
 BACK_N = 4   # first 4 slots are the back row (own parallax layer)
 # eye bars: slot index, appear time (taken frame by frame from the reference)
@@ -86,7 +86,7 @@ def gray(im, key=''):
     rgb.putalpha(a.filter(ImageFilter.GaussianBlur(1.2)))
     return rgb
 
-BODY = {'back': 1.35, 'mid': 2.1, 'front': 9.0}   # keep this many face-heights below the chin (straight cut like a photo)
+BODY = {'back': 1.35, 'mid': 9.0, 'front': 9.0}   # keep this many face-heights below the chin (straight cut like a photo)
 def trim_body(im, fx, fy, cy, keep):
     w, h = im.size; f = (cy - fy) * h
     y = int(min(h, cy * h + f * keep))
@@ -102,6 +102,10 @@ def make_sprite(i, key, ex, ey, fh):
     nw, nh = int(im.width * sc), int(im.height * sc)
     im = im.resize((nw, nh), Image.LANCZOS)
     if sc > 1.6: im = im.filter(ImageFilter.UnsharpMask(3, 70, 2))
+    if i >= BACK_N:
+        g = Image.linear_gradient('L').resize(im.size).point(lambda v: int(255 * clamp((1 - v / 255) / 0.18)))
+        from PIL import ImageChops
+        im.putalpha(ImageChops.multiply(im.getchannel('A'), g))
     pad = int(40 * SS)
     spr = Image.new('RGBA', (nw + 2 * pad, nh + 2 * pad), (0, 0, 0, 0))
     sh = Image.new('RGBA', im.size, (0, 0, 0, 0)); sh.putalpha(im.getchannel('A').point(lambda v: int(v * .55)))
@@ -116,7 +120,7 @@ PHASE = [(_rp.uniform(0, 6.3), _rp.uniform(0, 6.3), _rp.uniform(0.55, 0.9), _rp.
 def wobble(i, t):
     # each photo floats a little on its own (world px)
     p1, p2, w1, w2 = PHASE[i]
-    amp = 5.0 if i < BACK_N else 7.0
+    amp = 0.0
     return amp * math.sin(t * w1 * 2 * math.pi * 0.5 + p1), amp * 0.8 * math.sin(t * w2 * 2 * math.pi * 0.5 + p2)
 
 def layer(t, idx, bottom_shade):
@@ -141,19 +145,18 @@ def SHADE_MASK_LAYER(world):
 
 T_WORLD = 0.35
 def camera(t):
-    """zoom z and world point (cx, cy) at screen centre for the FRONT layer."""
-    ex, ey = 527, 1070          # starts on the top of Baitursynov's head, eyes near the bottom edge
-    if t < 1.25:
-        k = eio((t - T_WORLD) / (1.25 - T_WORLD))
-        k = 1 - (1 - k) ** 1.6
-        z = 3.4 + (1.0 - 3.4) * k
-        cx = ex + (W / 2 - ex) * k
-        cy = ey + (H / 2 - ey) * k
-    else:
-        k = clamp((t - 1.25) / 13.1)
-        z = 1.0 + 0.05 * eio(k)
-        cx = W / 2 + 12 * math.sin(k * 2.2)
-        cy = H / 2 + 24 * k
+    """zoom z and world point (cx, cy) at screen centre for the FRONT layer: smooth pull-back, then a gentle
+    hand-held sway and a slow drift out, like the reference (no jerks)."""
+    ex, ey = 540, 1090
+    k = clamp((t - T_WORLD) / 1.5)
+    k = 1 - (1 - k) ** 3                     # long soft ease-out
+    z0 = 3.0 + (1.0 - 3.0) * k
+    cx = ex + (W / 2 - ex) * k
+    cy = ey + (H / 2 - ey) * k
+    s = clamp((t - T_WORLD) / 1.5)           # sway fades in with the pull-back
+    z = z0 * (1.0 - 0.05 * eio((t - 1.8) / 12.0))
+    cx += s * (11 * math.sin(2 * math.pi * t / 4.4) + 4 * math.sin(2 * math.pi * t / 2.3 + 1.3))
+    cy += s * (9 * math.sin(2 * math.pi * t / 3.6 + 0.7) + 3 * math.sin(2 * math.pi * t / 1.9 + 2.1))
     return z, cx, cy
 
 def layer_cam(z, cx, cy, f):
