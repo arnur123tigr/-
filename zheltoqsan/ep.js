@@ -26,17 +26,17 @@ export default {
     // ------------------------------------------------------------ camera
     const WIDE = { lon: 67.4, lat: 48.6, z: 36, cy: .4 };
     const K = [
-      [0, { ...WIDE, z: 31 }], [2.6, WIDE], [s1 - .1, WIDE], [TL[0] + .2, { lon: 76.945, lat: 43.25, z: 300 }], [sWave, { lon: 76.945, lat: 43.25, z: 330, rot: 2 }],
-      [sWave + 1.5, WIDE], [sWhy - .2, { ...WIDE, z: 38 }], [sWhy + 1.4, { lon: 57, lat: 50.5, z: 17, rot: -2 }], [sNext - .5, { lon: 58.5, lat: 50, z: 18 }],
+      [0, { ...WIDE, z: 31 }], [2.6, WIDE], [s1 - .1, WIDE], [TL[0] + .2, { lon: 76.945, lat: 43.25, z: 300 }], [sWave, { lon: 76.945, lat: 43.25, z: 330 }],
+      [sWave + 1.5, WIDE], [sWhy - .2, { ...WIDE, z: 38 }], [sWhy + 1.4, { lon: 57, lat: 50.5, z: 17 }], [sNext - .5, { lon: 58.5, lat: 50, z: 18 }],
       [sNext + .9, { lon: 76.945, lat: 43.25, z: 290 }], [sWant + .2, { lon: 76.945, lat: 43.25, z: 250 }], [sTol + .2, { lon: 76.945, lat: 43.6, z: 90 }],
-      [TL[1] + .1, { lon: 71.2, lat: 42.7, z: 150, rot: -2 }], [TL[2] + .2, { lon: 69.9, lat: 42.4, z: 160 }], [TL[3] + .2, { lon: 78.3, lat: 44.85, z: 150, rot: 2 }],
-      [sMar + .5, { lon: 78.37, lat: 45.0, z: 300 }], [sQ + 2, { lon: 78.37, lat: 44.98, z: 330, rot: -1 }], [sAul - .1, { lon: 78.37, lat: 44.98, z: 300 }],
-      [TL[4] - .1, { lon: 77.25, lat: 43.85, z: 200 }], [sCen - .3, { lon: 77.3, lat: 43.9, z: 210, rot: 2 }],
-      [TL[6] + .1, { lon: 70.6, lat: 49.3, z: 52 }], [sNorth - .3, { lon: 70.2, lat: 49.5, z: 55, rot: -2 }], [TL[9] + .1, { lon: 73.1, lat: 52.6, z: 58 }],
+      [TL[1] + .1, { lon: 71.2, lat: 42.7, z: 150 }], [TL[2] + .2, { lon: 69.9, lat: 42.4, z: 160 }], [TL[3] + .2, { lon: 78.3, lat: 44.85, z: 150 }],
+      [sMar + .5, { lon: 78.37, lat: 45.0, z: 300 }], [sQ + 2, { lon: 78.37, lat: 44.98, z: 330 }], [sAul - .1, { lon: 78.37, lat: 44.98, z: 300 }],
+      [TL[4] - .1, { lon: 77.25, lat: 43.85, z: 200 }], [sCen - .3, { lon: 77.3, lat: 43.9, z: 210 }],
+      [TL[6] + .1, { lon: 70.6, lat: 49.3, z: 52 }], [sNorth - .3, { lon: 70.2, lat: 49.5, z: 55 }], [TL[9] + .1, { lon: 73.1, lat: 52.6, z: 58 }],
       [sWest - .1, { lon: 72.5, lat: 52.3, z: 58 }], [sWest + .9, { lon: 59.5, lat: 50.2, z: 60 }], [TL[11] + .1, { lon: 57.4, lat: 49.95, z: 150 }], [sRes - .2, { lon: 57.4, lat: 49.95, z: 160 }],
-      [sRes + 1.2, WIDE], [sPav - .3, { ...WIDE, z: 38 }], [sPav + 1.2, { lon: 76.95, lat: 52.33, z: 290 }], [sAll - .3, { lon: 76.95, lat: 52.33, z: 320, rot: 2 }],
+      [sRes + 1.2, WIDE], [sPav - .3, { ...WIDE, z: 38 }], [sPav + 1.2, { lon: 76.95, lat: 52.33, z: 290 }], [sAll - .3, { lon: 76.95, lat: 52.33, z: 320 }],
       [sAll + 1.3, WIDE], [sDeath - .3, { ...WIDE, z: 38 }], [sDeath + 1.1, { lon: 76.945, lat: 43.3, z: 260 }], [sKai2, { lon: 76.945, lat: 43.3, z: 280 }],
-      [tSem + .8, { lon: 78.6, lat: 46.9, z: 62 }], [sMyr - .1, { lon: 78.6, lat: 46.9, z: 66 }], [sMyr + 1, { lon: 76.945, lat: 43.3, z: 270, rot: -2 }],
+      [tSem + .8, { lon: 78.6, lat: 46.9, z: 62 }], [sMyr - .1, { lon: 78.6, lat: 46.9, z: 66 }], [sMyr + 1, { lon: 76.945, lat: 43.3, z: 270 }],
       [sMem - .1, { lon: 76.945, lat: 43.3, z: 240 }], [sMem + 3.3, { ...WIDE, z: 34 }], [END, { ...WIDE, z: 32 }]];
     const punches = [TL[0] + .1, t10 + .05, tPlen + .2, TL[11], t2500, t345];
     // ------------------------------------------------------------ stickmen
@@ -71,10 +71,7 @@ export default {
       }
       if (pose === 'hold' && hand) { ctx.beginPath(); ctx.moveTo(hand[0], hand[1]); ctx.lineTo(hand[0], hand[1] - h * .12); ctx.stroke(); shadow(ctx, .15, 6, 2); rr(ctx, hand[0] - h * .2, hand[1] - h * .38, h * .4, h * .27, h * .03); ctx.fillStyle = '#fff'; ctx.fill(); noShadow(ctx); ctx.lineWidth = lw * .7; ctx.stroke(); }
       if (o.name) {
-        const fs = Math.max(26, Math.min(44, h * .26)); font(ctx, fs, 800, 'IT'); const tw = ctx.measureText(o.name).width, ph2 = fs * 1.5, py = hc[1] - hr - 22 - ph2;
-        shadow(ctx, .2, 14, 4); rr(ctx, -tw / 2 - fs * .6, py, tw + fs * 1.2, ph2, ph2 / 2); ctx.fillStyle = '#fff'; ctx.fill(); noShadow(ctx);
-        if (o.nameCol) { ctx.lineWidth = 4; ctx.strokeStyle = o.nameCol; ctx.stroke(); }
-        ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.name, 0, py + ph2 / 2 + 1);
+        const fs = Math.max(30, Math.min(46, h * .25)); G.slabel(0, hc[1] - hr - 22 - fs * .6, o.name, fs);
       }
       ctx.restore();
     }
@@ -114,8 +111,8 @@ export default {
     const NET = [[0, 4], [0, 5], [5, 3], [0, 1], [1, 2], [0, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 6], [8, 11], [3, 10]];
     // ------------------------------------------------------------ helpers
     function pill(ll, name, a, o = {}) { place(ll, name, a, { size: 36, ...o }); }
-    function subPill(ll, text, a, side = 'b', dy = 62) { if (a <= .01) return; const p = P(ll[0], ll[1]); ctx.save(); ctx.globalAlpha *= a; font(ctx, 26, 600, 'IN'); const tw = ctx.measureText(text).width;
-      const x = p[0] + (side === 'r' ? 28 : -tw / 2 - 14), y = p[1] + dy; rr(ctx, x, y, tw + 28, 40, 20); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fill(); ctx.fillStyle = C.grey2; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(text, x + 14, y + 21); ctx.restore(); }
+    function subPill(ll, text, a, side = 'b', dy = 62) { if (a <= .01) return; const p = P(ll[0], ll[1]); ctx.save(); ctx.globalAlpha *= a; font(ctx, 26, 700, 'SR'); const tw = ctx.measureText(text).width;
+      G.slabel(p[0] + (side === 'r' ? 28 + tw / 2 : 0), p[1] + dy + 18, text, 26, { col: '#E9DCC4' }); ctx.restore(); }
     function light(i, t, a = 1, quiet = false) {          // green point + ring wave + name
       const t0 = TL[i]; if (t < t0 - .05 || a <= .01) return; const p = P(PT[i][1][0], PT[i][1][1]); const u = t - t0;
       ctx.save(); ctx.globalAlpha *= a;
@@ -123,15 +120,31 @@ export default {
       if (u > 1.4 && !quiet) { const v = ((u - 1.4) * .6) % 1; ring(p[0], p[1], 14 + v * 34, GR, (1 - v) * .5); }
       const k = easeBack(seg(t, t0, t0 + .3)); dot(p[0], p[1], 11 * k, GR); ctx.restore();
     }
-    function textCard(lines, y, a, o = {}) {     // lines: [[ [text, colour], ... ], ...]
-      if (a <= .01) return; const s = o.size || 58; ctx.save(); ctx.globalAlpha *= a; font(ctx, s, 900, 'IT');
-      const lw = lines.map(l => l.reduce((w, p) => w + ctx.measureText(p[0]).width, 0) + s * .25 * (l.length - 1)); const mw = Math.max(...lw), lh = s * 1.22, h = lh * lines.length + s * .7;
-      const k = .85 + .15 * easeBack(a); ctx.translate(W / 2, y); ctx.scale(k, k);
-      shadow(ctx, .22, 26, 8); rr(ctx, -mw / 2 - s * .6, -h / 2, mw + s * 1.2, h, 30); ctx.fillStyle = '#fff'; ctx.fill(); noShadow(ctx);
-      if (o.bar) { rr(ctx, -mw / 2 - s * .6, -h / 2, 16, h, [30, 0, 0, 30]); ctx.fillStyle = o.bar; ctx.fill(); }
+    const PINK = '#2B2118', PRED = '#B3282D', PGRN = '#2E7D46';
+    function textCard(lines, y, a, o = {}) {     // a parchment scroll card (reference style). lines: [[ [text, colour], ... ], ...]
+      if (a <= .01) return; const s = o.size || 58; ctx.save(); ctx.globalAlpha *= a; font(ctx, s, 700, 'SR');
+      const map = c => c === RD ? PRED : c === GR ? PGRN : c === INK || !c ? PINK : c === C.grey2 ? '#6B5A45' : c;
+      const lw = lines.map(l => l.reduce((w, p) => w + ctx.measureText(p[0]).width, 0) + s * .25 * (l.length - 1)); const mw = Math.max(...lw), lh = s * 1.2, h = lh * lines.length + s * .8;
+      const k = .8 + .2 * easeBack(a); ctx.translate(W / 2, y); ctx.scale(k, k * (.6 + .4 * easeOut(a)));
+      const x0 = -mw / 2 - s * .75, w = mw + s * 1.5;
+      ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 10; rr(ctx, x0, -h / 2, w, h, 10); ctx.fillStyle = '#EADBB8'; ctx.fill(); noShadow(ctx);
+      const gr = ctx.createLinearGradient(0, -h / 2, 0, h / 2); gr.addColorStop(0, 'rgba(120,85,40,.18)'); gr.addColorStop(.15, 'rgba(120,85,40,0)'); gr.addColorStop(.85, 'rgba(120,85,40,0)'); gr.addColorStop(1, 'rgba(120,85,40,.22)'); ctx.fillStyle = gr; ctx.fill();
+      ctx.strokeStyle = '#B89A66'; ctx.lineWidth = 3; ctx.stroke();
+      for (const yy of [-h / 2, h / 2]) { const g2 = ctx.createLinearGradient(0, yy - 14, 0, yy + 14); g2.addColorStop(0, '#C9A86E'); g2.addColorStop(.5, '#F2E3BF'); g2.addColorStop(1, '#A9874F'); rr(ctx, x0 - 14, yy - 14, w + 28, 28, 14); ctx.fillStyle = g2; ctx.fill(); ctx.strokeStyle = '#8C6D3C'; ctx.lineWidth = 2; ctx.stroke(); }
       ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-      lines.forEach((l, j) => { let x = -lw[j] / 2; const y0 = -h / 2 + s * .35 + lh * (j + .8); l.forEach(p => { ctx.fillStyle = p[1] || INK; ctx.fillText(p[0], x, y0); x += ctx.measureText(p[0]).width + s * .25; }); });
+      lines.forEach((l, j) => { let x = -lw[j] / 2; const y0 = -h / 2 + s * .4 + lh * (j + .78); l.forEach(p => { ctx.fillStyle = map(p[1]); ctx.fillText(p[0], x, y0); x += ctx.measureText(p[0]).width + s * .25; }); });
       ctx.restore();
+    }
+    // Kazakhstan: a solid gold country (reference style); green spreads from every city that rose
+    const KM = { 0: 330, 4: 120, 5: 130, 11: 200 };
+    function kazFill(t) {
+      ctx.save(); G.pathRings(ctx, SH.kaz); ctx.fillStyle = 'rgba(206,152,48,.8)'; ctx.fill('evenodd'); ctx.restore();
+      const pk = G.pxKm(); const lit = PT.map(([, ll], i) => ({ p: P(ll[0], ll[1]), r: (KM[i] || 260) * pk * easeOut(seg(t, TL[i] - .05, TL[i] + 1.8)) })).filter(q => q.r > 1);
+      if (lit.length) { ctx.save(); G.pathRings(ctx, SH.kaz); ctx.clip('evenodd'); ctx.beginPath(); for (const q of lit) { ctx.moveTo(q.p[0] + q.r, q.p[1]); ctx.arc(q.p[0], q.p[1], q.r, 0, 7); }
+        ctx.fillStyle = 'rgba(52,160,84,.9)'; ctx.fill('nonzero'); ctx.clip('nonzero'); ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 5;
+        for (let x = -H; x < W; x += 22) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + H, H); ctx.stroke(); } ctx.restore(); }
+      G.drawObl(.9);
+      ctx.save(); G.pathRings(ctx, SH.kaz); ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(70,45,15,.7)'; ctx.lineWidth = 3.2; ctx.stroke(); ctx.strokeStyle = 'rgba(255,236,190,.4)'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore();
     }
     function bars(x, y, h, a) {          // grey prison bars in front of a stickman
       if (a <= .01) return; ctx.save(); ctx.globalAlpha *= a; const w = h * .8, top = y - h * 1.15; ctx.lineCap = 'round';
@@ -154,7 +167,7 @@ export default {
       cam: t => camTrack(K, t, punches),
       draw(t) {
         const z = camZ();
-        G.territory(SH.kaz, '#FFFFFF', { fill: .3, land: false, a: .9 });
+        kazFill(t);
         // teaser: 11 dots blink on "Жоқ"
         if (t > tNo - .5 && t < tNo + .7) PT.forEach(([, ll], i) => { if (!i) return; const p = P(ll[0], ll[1]); const b = win2(t, tNo - .45 + i * .02, tNo + .55, .08, .25) * (.6 + .4 * Math.round((Math.sin(t * 30 + i) + 1) / 2)); dot(p[0], p[1], 10, GR, b); });
         // Moscow → Almaty
@@ -201,7 +214,7 @@ export default {
         const pv = win2(t, sPav + .6, sAll + .8, .3, .5);
         if (pv > 0) {
           const ll = PT[10][1], p = P(ll[0], ll[1]), hs = clamp(Math.pow(z / 290, .5), .3, 1.5) * 1.3;
-          const walk = easeIO(seg(t, tExp + .6, tExp + 2.6)), gx = lerp(0, 330, walk) * hs;
+          const walk = easeIO(seg(t, tExp + .6, tExp + 2.6)), gx = lerp(0, 220, walk) * hs;
           // table
           ctx.save(); ctx.globalAlpha = pv * (1 - seg(t, tExp + .4, tExp + 1)); ctx.lineCap = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 6 * hs;
           shadow(ctx, .15, 10, 4); rr(ctx, p[0] - 120 * hs, p[1] - 62 * hs, 240 * hs, 16 * hs, 6); ctx.fillStyle = '#fff'; ctx.fill(); noShadow(ctx); ctx.stroke();
@@ -210,7 +223,7 @@ export default {
           stick(p[0] - 60 * hs + gx, p[1] - 8 * hs, 150 * hs, { girl: true, pose, t, ph: 0, a: pv * (1 - seg(t, tExp + 2.2, tExp + 2.8)), dir: 1 });
           stick(p[0] + 60 * hs + gx, p[1] - 8 * hs, 150 * hs, { girl: true, pose, t, ph: 1.7, a: pv * (1 - seg(t, tExp + 2.3, tExp + 2.9)), dir: pose === 'walk' ? 1 : -1 });
           // door
-          const dA = pv * win2(t, tExp - .3, sAll + .4, .3, .3); if (dA > 0) { ctx.save(); ctx.globalAlpha = dA; const dx = p[0] + 360 * hs, dy = p[1]; shadow(ctx, .18, 10, 4); rr(ctx, dx - 40 * hs, dy - 170 * hs, 80 * hs, 170 * hs, 8); ctx.fillStyle = '#EDE3CF'; ctx.fill(); noShadow(ctx); ctx.strokeStyle = INK; ctx.lineWidth = 5 * hs; ctx.stroke(); ctx.beginPath(); ctx.arc(dx + 22 * hs, dy - 85 * hs, 6 * hs, 0, 7); ctx.fillStyle = INK; ctx.fill(); ctx.restore(); }
+          const dA = pv * win2(t, tExp - .3, sAll + .4, .3, .3); if (dA > 0) { ctx.save(); ctx.globalAlpha = dA; const dx = p[0] + 250 * hs, dy = p[1]; shadow(ctx, .18, 10, 4); rr(ctx, dx - 40 * hs, dy - 170 * hs, 80 * hs, 170 * hs, 8); ctx.fillStyle = '#EDE3CF'; ctx.fill(); noShadow(ctx); ctx.strokeStyle = INK; ctx.lineWidth = 5 * hs; ctx.stroke(); ctx.beginPath(); ctx.arc(dx + 22 * hs, dy - 85 * hs, 6 * hs, 0, 7); ctx.fillStyle = INK; ctx.fill(); ctx.restore(); }
           // the red official points to the door
           stick(p[0] - 250 * hs, p[1] + 20 * hs, 160 * hs, { col: RD, pose: 'point', t, dir: 1, a: pv * win2(t, tExp - .2, sAll + .3, .3, .3), pop: popK(t, tExp - .2) });
           // leaflets fly over the city
@@ -233,24 +246,20 @@ export default {
         // hook title: «ТЕК АЛМАТЫДА БОЛДЫ МА?» — on «Жоқ» the ? turns into a red cross
         const hA = win2(t, .9, s1 + .5, .35, .35);
         if (hA > 0) {
-          const y = H * .26, sh = t > tNo && t < tNo + .35 ? Math.sin(t * 90) * 10 * (1 - seg(t, tNo, tNo + .35)) : 0;
+          const y = H * .25, sh = t > tNo && t < tNo + .35 ? Math.sin(t * 90) * 10 * (1 - seg(t, tNo, tNo + .35)) : 0;
           ctx.save(); ctx.globalAlpha = hA; const k = .8 + .2 * easeBack(hA); ctx.translate(W / 2 + sh, y); ctx.scale(k, k);
-          shadow(ctx, .22, 28, 8); rr(ctx, -430, -170, 860, 330, 36); ctx.fillStyle = '#fff'; ctx.fill(); noShadow(ctx);
-          font(ctx, 92, 900, 'IT'); ctx.textAlign = 'center'; ctx.fillStyle = INK; ctx.fillText('ТЕК АЛМАТЫДА', 0, -50); ctx.textAlign = 'left'; const bw = ctx.measureText('БОЛДЫ МА').width; ctx.fillText('БОЛДЫ МА', -bw / 2 - 70, 90);
-          const no = t > tNo, bx = bw / 2 - 40; rr(ctx, bx, 10, 110, 110, 24); ctx.fillStyle = no ? RD : YE; ctx.fill();
-          if (!no) { ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.fillText('?', bx + 55, 98); }
-          else { const u = easeOut(seg(t, tNo, tNo + .2)); ctx.strokeStyle = '#fff'; ctx.lineWidth = 16; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(bx + 28, 38); ctx.lineTo(bx + 28 + 54 * u, 38 + 54 * u); ctx.moveTo(bx + 82, 38); ctx.lineTo(bx + 82 - 54 * u, 38 + 54 * u); ctx.stroke(); }
+          G.title3d('ТЕК АЛМАТЫДА', 0, -60, 96); G.title3d('БОЛДЫ МА', -60, 60, 96);
+          const no = t > tNo; font(ctx, 96, 700, 'SR'); const bx = ctx.measureText('БОЛДЫ МА').width / 2 - 60 + 70;
+          if (!no) G.title3d('?', bx, 60, 120, '#F6D365');
+          else { const u = easeOut(seg(t, tNo, tNo + .2)); ctx.lineCap = 'round'; for (const [c, wd] of [['rgba(40,10,10,.5)', 26], [PRED, 18]]) { ctx.strokeStyle = c; ctx.lineWidth = wd; ctx.beginPath(); ctx.moveTo(bx - 34, 26); ctx.lineTo(bx - 34 + 68 * u, 26 + 68 * u); ctx.moveTo(bx + 34, 26); ctx.lineTo(bx + 34 - 68 * u, 26 + 68 * u); ctx.stroke(); } }
           ctx.restore();
         }
         counter('10+', W / 2, H * .2, win2(t, t10, tTitle, .25, .3), { size: 130, sub: 'жерде' });
         // title: ЖЕЛТОҚСАНҒА 40 ЖЫЛ · ТОЛҚЫН · 17–25.12.1986
         const tA = win2(t, tTitle, sWhy + .2, .35, .35);
-        if (tA > 0) { const y = H * .25; ctx.save(); ctx.globalAlpha = tA; const k = .9 + .1 * easeOut(seg(t, tTitle, tTitle + .5)); ctx.translate(W / 2, y); ctx.scale(k, k);
-          shadow(ctx, .24, 40, 12); rr(ctx, -400, -200, 800, 400, 40); ctx.fillStyle = '#fff'; ctx.fill(); noShadow(ctx); rr(ctx, -400, -200, 800, 16, [40, 40, 0, 0]); ctx.fillStyle = GR; ctx.fill();
-          ctx.textAlign = 'center'; ctx.fillStyle = C.grey2; font(ctx, 34, 800, 'IN'); ctx.letterSpacing = '5px'; ctx.fillText('ЖЕЛТОҚСАНҒА 40 ЖЫЛ', 0, -110); ctx.letterSpacing = '0px';
-          font(ctx, 132, 900, 'IT'); ctx.fillStyle = INK; ctx.fillText('ТОЛҚЫН', 0, 20);
-          const d = ap(t, tTitle + .45, .4); ctx.globalAlpha = tA * d; font(ctx, 64, 900, 'IT'); const dw = ctx.measureText('17–25.12.1986').width; rr(ctx, -dw / 2 - 28, 60, dw + 56, 92, 22); ctx.fillStyle = YE; ctx.fill(); ctx.fillStyle = INK; ctx.fillText('17–25.12.1986', 0, 130);
-          ctx.restore(); }
+        if (tA > 0) { const y = H * .24; ctx.save(); ctx.globalAlpha = tA; const k = .85 + .15 * easeBack(seg(t, tTitle, tTitle + .5)); ctx.translate(W / 2, y); ctx.scale(k, k);
+          G.slabel(0, -120, 'ЖЕЛТОҚСАНҒА 40 ЖЫЛ', 38, { ls: .12 }); G.title3d('ТОЛҚЫН', 0, 0, 150);
+          ctx.globalAlpha = tA * ap(t, tTitle + .45, .4); G.title3d('17–25.12.1986', 0, 125, 70, '#F6D365'); ctx.restore(); }
         // the plenum
         const pl = win2(t, tPlen + .5, sNext + .3, .3, .3);
         if (pl > 0) { textCard([[['16-желтоқсан', RD], ['· Пленум', INK]], [['18 минут', C.grey2]]], H * .22, pl, { size: 60, bar: RD }); }
@@ -271,11 +280,11 @@ export default {
         // CTA: the 12 points fly from the map into the link (a new ending)
         const a = ap(t, sCta - .15, .45); if (a <= 0) return;
         const y = H * .36;
-        ctx.save(); ctx.globalAlpha = a * .5; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore();
+        ctx.save(); ctx.globalAlpha = a * .35; ctx.fillStyle = '#1d2a33'; ctx.fillRect(0, 0, W, H); ctx.restore();
         ctx.save(); ctx.globalAlpha = a; const k = .86 + .14 * easeBack(a); ctx.translate(W / 2, y); ctx.scale(k, k);
-        shadow(ctx, .25, 40, 12); rr(ctx, -420, -270, 840, 540, 44); ctx.fillStyle = '#fff'; ctx.fill(); noShadow(ctx);
+        ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 12; rr(ctx, -420, -270, 840, 540, 24); ctx.fillStyle = '#EADBB8'; ctx.fill(); noShadow(ctx); ctx.strokeStyle = '#B89A66'; ctx.lineWidth = 4; ctx.stroke();
         const LG = G.LOGO_BIG; if (LG) ctx.drawImage(LG, -LG.width * .36, -240, LG.width * .72, LG.height * .72);
-        ctx.textAlign = 'center'; ctx.fillStyle = INK; font(ctx, 52, 900, 'IT'); ctx.fillText('Профиль шапкасындағы', 0, 70);
+        ctx.textAlign = 'center'; ctx.fillStyle = '#2B2118'; font(ctx, 54, 700, 'SR'); ctx.fillText('Профиль шапкасындағы', 0, 70);
         const w2 = 340; rr(ctx, -w2 / 2, 100, w2, 96, 48); ctx.fillStyle = GR; ctx.fill(); ctx.fillStyle = '#fff'; font(ctx, 54, 900, 'IT'); ctx.fillText('сілтеме', 34, 166);
         ctx.save(); ctx.translate(-w2 / 2 + 58, 148); ctx.rotate(-.75); ctx.strokeStyle = '#fff'; ctx.lineWidth = 7; rr(ctx, -22, -10, 24, 20, 10); ctx.stroke(); rr(ctx, -2, -10, 24, 20, 10); ctx.stroke(); ctx.restore();
         ctx.restore();
