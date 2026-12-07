@@ -1,5 +1,8 @@
 // Желтоқсанға 40 жыл · «Бұл тек Алматыда болған жоқ» — the protest wave across the republic, 17–25.12.1986.
 // Light day map (t500 engine) + stickmen standing on the map. All times come from the voiceover (vo/kk.json).
+const _ld = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+const ARCH = Object.fromEntries(await Promise.all(['crowd_02', 'crowd_03', 'crowd_08', 'crowd_10', 'crowd_11', 'doc_newspaper_17dec1986_kolbin', 'kairat_01_tradeunion_card_photo', 'myrzakul_01_1986_mugshot_currenttime', 'trial_01_kkwiki']
+  .map(async k => [k.split('_').slice(0, 2).join('_'), await _ld(`img/arch/${k}.jpg`)])));
 export default {
   nextFrom: 'Павлодарда', noNext: true, noTitle: true, ownCta: true, style: 1,
   L: () => ({ title: '', date: '', cent: '', nextT: '' }),
@@ -14,7 +17,9 @@ export default {
       ['Шамалған', [76.62, 43.37]], ['Сарыөзек', [77.93, 44.36]], ['Қарағанды', [73.1, 49.8]], ['Жезқазған', [67.71, 47.8]],
       ['Арқалық', [66.91, 50.25]], ['Көкшетау', [69.39, 53.28]], ['Павлодар', [76.95, 52.29]], ['Алға', [57.33, 49.9]]];
     const ALM = PT[0][1], MOS = [37.62, 55.75], SEM = [80.25, 50.41];
-    const s1 = S('Бәріміз'), sWave = S('Бірақ сол'), sWhy = S('Себебі он'), sNext = S('Ертеңіне'), sWant = S('Олардың'), sTol = S('Толқын'),
+    const s1 = S('Бәріміз'), SATF = T => 1 - easeIO(seg(T, s1 - .15, s1 + .9));
+    this.sat = SATF;
+    const _s1 = 0, sWave = S('Бірақ сол'), sWhy = S('Себебі он'), sNext = S('Ертеңіне'), sWant = S('Олардың'), sTol = S('Толқын'),
       sSouth = S('Оңтүстікте'), sZhet = S('Жетісуда'), sMar = S('Мұнда'), sQ = S('«Қазақ жастары'), sAul = S('Алматының'), sCen = S('Орталықта'), sNorth = S('Солтүстікте'),
       sWest = S('Тіпті'), sRes = S('Нәтижесінде'), sLess = S('Бірақ бұл'), sPav = S('Павлодарда'), sWhy2 = S('Себебі — «саяси'), sAll = S('Сондықтан'),
       sDeath = S('Ал өлім'), sKai = S('Біреуін'), sKai2 = S('Ол мың'), sMyr = S('Ал екіншісі'), sMyr2 = S('Ол үш'), sMem = S('Еліміздің'), sCta = G.T_CTA, END = G.END;
@@ -26,7 +31,7 @@ export default {
     // ------------------------------------------------------------ camera
     const WIDE = { lon: 67.4, lat: 48.6, z: 36, cy: .4 };
     const K = [
-      [0, { ...WIDE, z: 31 }], [2.6, WIDE], [s1 - .1, WIDE], [TL[0] + .2, { lon: 76.945, lat: 43.25, z: 300 }], [sWave, { lon: 76.945, lat: 43.25, z: 330 }],
+      [0, { lon: 70, lat: 45, z: 27 }], [3.2, WIDE], [s1 - .1, WIDE], [TL[0] + .2, { lon: 76.945, lat: 43.25, z: 300 }], [sWave, { lon: 76.945, lat: 43.25, z: 330 }],
       [sWave + 1.5, WIDE], [sWhy - .2, { ...WIDE, z: 38 }], [sWhy + 1.4, { lon: 57, lat: 50.5, z: 17 }], [sNext - .5, { lon: 58.5, lat: 50, z: 18 }],
       [sNext + .9, { lon: 76.945, lat: 43.25, z: 290 }], [sWant + .2, { lon: 76.945, lat: 43.25, z: 250 }], [sTol + .2, { lon: 76.945, lat: 43.6, z: 90 }],
       [TL[1] + .1, { lon: 71.2, lat: 42.7, z: 150 }], [TL[2] + .2, { lon: 69.9, lat: 42.4, z: 160 }], [TL[3] + .2, { lon: 78.3, lat: 44.85, z: 150 }],
@@ -138,7 +143,16 @@ export default {
     // Kazakhstan: a solid gold country (reference style); green spreads from every city that rose
     const KM = { 0: 330, 4: 120, 5: 130, 11: 200 };
     function kazFill(t) {
-      ctx.save(); G.pathRings(ctx, SH.kaz); ctx.fillStyle = 'rgba(206,152,48,.8)'; ctx.fill('evenodd'); ctx.restore();
+      const fl = SATF(t);
+      if (fl < 1) { ctx.save(); G.pathRings(ctx, SH.kaz); ctx.fillStyle = `rgba(206,152,48,${.8 * (1 - fl)})`; ctx.fill('evenodd'); ctx.restore(); }
+      if (fl > 0) {   // today: the country in its flag colours, glowing outline (as on the references)
+        ctx.save(); G.pathRings(ctx, SH.kaz); ctx.globalAlpha = fl; ctx.shadowColor = 'rgba(255,255,255,.9)'; ctx.shadowBlur = 26; ctx.fillStyle = 'rgba(0,175,202,.92)'; ctx.fill('evenodd'); ctx.shadowBlur = 0; ctx.clip('evenodd');
+        const c = P(67.2, 48.3), pk = G.pxKm(), R = 230 * pk; ctx.fillStyle = '#FEC50C';
+        for (let k = 0; k < 32; k++) { const a = k / 32 * 6.2832; ctx.beginPath(); ctx.moveTo(c[0] + Math.cos(a - .05) * R * 1.12, c[1] + Math.sin(a - .05) * R * 1.12); ctx.lineTo(c[0] + Math.cos(a) * R * 1.55, c[1] + Math.sin(a) * R * 1.55); ctx.lineTo(c[0] + Math.cos(a + .05) * R * 1.12, c[1] + Math.sin(a + .05) * R * 1.12); ctx.fill(); }
+        ctx.beginPath(); ctx.arc(c[0], c[1], R, 0, 7); ctx.fill();
+        const x0 = P(48.5, 52)[0], y0 = P(48.5, 52)[1], y1 = P(48.5, 42.5)[1], bw = 70 * pk; ctx.globalAlpha = fl * .9;
+        for (let y = y0; y < y1; y += bw * 1.1) { ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + bw * .5, y + bw * .55); ctx.lineTo(x0, y + bw * 1.1); ctx.lineTo(x0 - bw * .5, y + bw * .55); ctx.closePath(); ctx.stroke ? (ctx.strokeStyle = '#FEC50C', ctx.lineWidth = bw * .14, ctx.stroke()) : 0; }
+        ctx.restore(); }
       const pk = G.pxKm(); const lit = PT.map(([, ll], i) => ({ p: P(ll[0], ll[1]), r: (KM[i] || 260) * pk * easeOut(seg(t, TL[i] - .05, TL[i] + 1.8)) })).filter(q => q.r > 1);
       if (lit.length) { ctx.save(); G.pathRings(ctx, SH.kaz); ctx.clip('evenodd'); ctx.beginPath(); for (const q of lit) { ctx.moveTo(q.p[0] + q.r, q.p[1]); ctx.arc(q.p[0], q.p[1], q.r, 0, 7); }
         ctx.fillStyle = 'rgba(52,160,84,.9)'; ctx.fill('nonzero'); ctx.clip('nonzero'); ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 5;
@@ -152,8 +166,40 @@ export default {
       for (let i = 0; i <= 5; i++) { const xx = x - w / 2 + w * i / 5; ctx.beginPath(); ctx.moveTo(xx, top); ctx.lineTo(xx, y + h * .04); ctx.stroke(); }
       ctx.lineWidth = Math.max(6, h * .06); ctx.beginPath(); ctx.moveTo(x - w / 2 - 8, top); ctx.lineTo(x + w / 2 + 8, top); ctx.moveTo(x - w / 2 - 8, y + h * .04); ctx.lineTo(x + w / 2 + 8, y + h * .04); ctx.stroke(); noShadow(ctx); ctx.restore();
     }
+    // ------------------------------------------------------------ archive photos (prints with tape)
+    function photo(im, cx, cy, w, h, rot, a, o = {}) {
+      if (!im || a <= .01) return; const pop = o.pop ?? 1; ctx.save(); ctx.globalAlpha *= a; ctx.translate(cx, cy + (1 - pop) * 60); ctx.rotate(rot * Math.PI / 180); const sc = .86 + .14 * pop; ctx.scale(sc, sc);
+      const b = Math.max(14, w * .035), bb = o.cap ? Math.max(b * 3.4, 54) : b;
+      shadow(ctx, .45, 28, 12); ctx.fillStyle = '#F4EEE2'; ctx.fillRect(-w / 2 - b, -h / 2 - b, w + 2 * b, h + b + bb); noShadow(ctx);
+      let [sx, sy, sw, sh] = o.crop || [0, 0, im.width, im.height]; const ar = w / h; if (sw / sh > ar) { const nw = sh * ar; sx += (sw - nw) / 2; sw = nw; } else { const nh = sw / ar; sy += (sh - nh) * (o.fy ?? .5); sh = nh; }
+      const kb = 1 + .06 * (o.kb ?? 0); const zw = sw / kb, zh = sh / kb; sx += (sw - zw) / 2; sy += (sh - zh) / 2;
+      ctx.filter = 'grayscale(1) sepia(.28) contrast(1.08)'; ctx.drawImage(im, sx, sy, zw, zh, -w / 2, -h / 2, w, h); ctx.filter = 'none';
+      ctx.strokeStyle = 'rgba(40,30,20,.25)'; ctx.lineWidth = 1.5; ctx.strokeRect(-w / 2, -h / 2, w, h);
+      if (o.cap) { G.font(ctx, Math.max(24, Math.round(b * 1.25)), 700, 'SR'); ctx.fillStyle = '#2B2118'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.cap, 0, h / 2 + bb * .55); }
+      ctx.save(); ctx.translate(o.tx ?? -w * .28, -h / 2 - b * .4); ctx.rotate(-.18); ctx.fillStyle = 'rgba(232,220,180,.82)'; ctx.fillRect(-w * .09, -b * .9, w * .18, b * 1.8); ctx.restore();
+      ctx.restore();
+    }
+    const PH = [
+      // the square, 17 December (on «Алматыда жастар алаңға шықты»)
+      ['crowd_02', 5.0, sWave + .1, .40, .50, 560, 320, -4, {}], ['crowd_03', 6.2, sWave + .1, .62, .57, 440, 320, 5, {}],
+      // the newspaper of 17.12.1986 — Kolbin
+      ['doc_newspaper', tPlen + .4, sNext - .05, .72, .57, 330, 363, 5, { cap: '17.12.1986', fy: 0 }],
+      // the square: megaphone, placard
+      ['crowd_11', sNext + .15, sTol - .1, .36, .53, 520, 280, -5, {}], ['crowd_08', sWant + .2, sTol - .1, .64, .59, 520, 252, 4, {}],
+      // the trial
+      ['trial_01', sDeath + .3, sKai - .05, .5, .53, 760, 400, -3, { cap: 'Сот · 1987' }],
+      // portraits
+      ['kairat_01', sKai + .5, sMyr - .1, .74, .37, 270, 340, 5, { cap: 'Қайрат Рысқұлбеков', fy: .3, tx: 0 }],
+      ['myrzakul_01', sMyr + .5, t20 - .05, .74, .37, 270, 340, 5, { cap: 'Мырзақұл Әбдіқұлов', crop: [600, 0, 720, 1080], fy: .25, tx: 0 }],
+      // memory
+      ['crowd_10', sMem + .2, sCta - .15, .5, .47, 820, 440, -2, {}]];
+    function photos(t) {
+      for (const [k, t0, t1, x, y, w, h, r, o] of PH) { const a = win2(t, t0, t1, .3, .35); if (a <= 0) continue;
+        photo(ARCH[k], W * x, H * y, w, h, r, a, { ...o, pop: easeBack(seg(t, t0, t0 + .45)), kb: seg(t, t0, t1) }); }
+    }
     // ------------------------------------------------------------ sound events (played by sound.py)
     const ev = [];
+    PH.forEach(q => ev.push({ t: q[1], k: 'paper', g: .7 }));
     TL.forEach((t, i) => ev.push({ t, k: 'tuk', g: i === 11 ? 1 : .8 }));
     ev.push({ t: 0.05, k: 'swell' }, { t: tNo, k: 'impact' }, { t: tNo - .02, k: 'flick' });
     [s1 - .25, sWave - .2, sWhy - .25, sNext - .2, sTol - .25, sMar - .1, sAul - .2, sCen - .3, sNorth - .3, sWest - .15, sRes - .25, sPav - .2, sAll - .25, sDeath - .25, tSem - .2, sMyr - .2, sMem - .1].forEach(t => ev.push({ t, k: 'whoosh' }));
@@ -236,13 +282,14 @@ export default {
         // Kairat Ryskulbekov / Myrzakul Abdikulov
         const hsA = clamp(Math.pow(z / 260, .5), .3, 1.5);
         const kA = win2(t, sKai + .3, sMyr + .3, .3, .5) * (1 - .8 * seg(t, tDied, tDied + 1.8));
-        if (kA > 0) { const p = P(ALM[0] - .03, ALM[1]); stick(p[0], p[1], 210 * hsA, { pose: 'stand', t, a: kA, name: 'Қайрат Рысқұлбеков', pop: popK(t, sKai + .3) }); bars(p[0], p[1], 210 * hsA, kA * ap(t, sKai + .6, .4)); }
+        if (kA > 0) { const p = P(ALM[0] - .03, ALM[1]); stick(p[0], p[1], 210 * hsA, { pose: 'stand', t, a: kA, pop: popK(t, sKai + .3) }); bars(p[0], p[1], 210 * hsA, kA * ap(t, sKai + .6, .4)); }
         const sA = win2(t, tSem - .4, sMyr + .5, .3, .5);
         if (sA > 0) { arrow(curve(ALM, SEM, .1), C.nb, easeIO(seg(t, tSem - .3, tSem + 1.2)), { w: 7, dash: [14, 10], head: false, a: sA }); pill(SEM, 'Семей', sA, { col: C.nb, side: 'l', size: 36 }); pill([SEM[0] + .2, SEM[1] - .9], '1988', win2(t, tDied - .3, sMyr + .4, .3, .3), { col: YE, side: 'r', size: 40, edge: YE }); }
         const yA = win2(t, sMyr + .5, sMem + .6, .35, .6);
-        if (yA > 0) { const p = P(ALM[0] + .02, ALM[1]); const light2 = seg(t, t20 + .3, t20 + 1.3); stick(p[0], p[1], 210 * hsA, { pose: t > t20 + .6 ? 'raise' : 'stand', t, a: yA, name: 'Мырзақұл Әбдіқұлов', pop: popK(t, sMyr + .6) }); bars(p[0], p[1], 210 * hsA, yA * (1 - .65 * light2)); }
+        if (yA > 0) { const p = P(ALM[0] + .02, ALM[1]); const light2 = seg(t, t20 + .3, t20 + 1.3); stick(p[0], p[1], 210 * hsA, { pose: t > t20 + .6 ? 'raise' : 'stand', t, a: yA, pop: popK(t, sMyr + .6) }); bars(p[0], p[1], 210 * hsA, yA * (1 - .65 * light2)); }
       },
       over(t) {
+        photos(t);
         // hook title: «ТЕК АЛМАТЫДА БОЛДЫ МА?» — on «Жоқ» the ? turns into a red cross
         const hA = win2(t, .9, s1 + .5, .35, .35);
         if (hA > 0) {

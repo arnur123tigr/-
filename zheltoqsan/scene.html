@@ -22,6 +22,7 @@ const EPM = (await import('./ep.js')).default;
 const loadImg = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 const STYLE = +(Q.get('style') || EPM.style || 1);    // 1 beige · 2 light satellite · 3 dark satellite · 4 political · 5 grey relief
 const STY_IMG = { 1: ['base_ref.jpg', 'base0_ref.jpg'], 2: ['img/sty/satL48.jpg', 'img/sty/satL8.jpg'], 3: ['img/sty/satD48.jpg', 'img/sty/satD8.jpg'], 4: ['base.jpg', 'base0.jpg'], 5: ['img/sty/rel.jpg', 'img/sty/rel0.jpg'], 6: ['img/sty/geo48.jpg', 'img/sty/geo8.jpg'] }[STYLE];
+const [SATB, SATB0] = await Promise.all([loadImg('img/sty/satL48.jpg'), loadImg('img/sty/satL8.jpg')]);
 const [PAPER, BASE, BASE0, LOGO0, LOGOW, ...CLOUD_SPR] = await Promise.all([loadImg('img/paper.jpg'), loadImg(STY_IMG[0]), loadImg(STY_IMG[1]), loadImg('brand/logo_navy_transparent.png'), loadImg('brand/logo_white_transparent.png'), ...[0, 1, 2, 3, 4, 5].map(i => loadImg(`img/cloud${i}.png`))]);
 for (const f of ['700 40px SR', '500 40px IN', '600 40px IN', '700 40px IN', '800 40px IN', '700 40px IT', '800 40px IT', '900 40px IT'])
   await document.fonts.load(f, 'АБВабв123ӘҒҚҢӨҰҮІәғқңөұүі→«»—·');
@@ -156,6 +157,12 @@ function drawMap(T) {
   ctx.restore();
   if (STYLE === 4 && SH.countries) { ctx.save(); ctx.globalAlpha = .62; ctx.globalCompositeOperation = 'multiply'; for (const c of SH.countries) { pathRings(ctx, c.r); ctx.fillStyle = ctyCol(c.a); ctx.fill('evenodd'); } ctx.restore(); }
   drawBorders();
+  const sm = EPM.sat ? EPM.sat(T) : 0;
+  if (sm > 0) { ctx.save(); ctx.globalAlpha = sm; ctx.fillStyle = '#2E6F8E'; ctx.fillRect(0, 0, W, H); ctx.imageSmoothingQuality = 'high';
+    for (const [im, L0, L1, ppd] of [[SATB0, -10, 78, 8], [SATB, 18, 66, 48]]) { if (!im) continue;
+      const kx = COSL * CAM.z / ppd, ky = CAM.z / ppd, bx = (L0 - CAM.lon) * COSL * CAM.z, by = -(L1 - CAM.lat) * CAM.z;
+      ctx.setTransform(cr * kx, sr * kx, -sr * ky, cr * ky, cr * bx - sr * by + W / 2, sr * bx + cr * by + H * (CAM.cy ?? .43)); ctx.drawImage(im, 0, 0); }
+    ctx.restore(); }
   if (EPM.kazOutline) { const a = EPM.kazOutline(T); if (a > 0) { ctx.save(); ctx.globalAlpha = a; pathRings(ctx, SH.kaz); ctx.lineJoin = 'round';
     ctx.strokeStyle = rgba(C.border, .9); ctx.lineWidth = 9; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.stroke(); ctx.restore(); } }
 }
@@ -432,11 +439,11 @@ window.render = async T => { CUR_T = T;
   setCam(EPI.cam(T));
   drawMap(T);
   EPI.draw(T);
-  if (PAPER) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .55; ctx.drawImage(PAPER, 0, 0, W, H); ctx.restore(); }
+  if (PAPER) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .55 * (1 - (EPM.sat ? EPM.sat(T) : 0)); ctx.drawImage(PAPER, 0, 0, W, H); ctx.restore(); }
   if (!EPM.noTitle) titleCard(T); headers(T); nextCard(T); if (EPI.over) EPI.over(T);
   if (EPM.closeAt) clouds(1 - .66 * easeIO(seg(T, S(EPM.closeAt) - .2, END - .4)));
   if (!EPM.ownCta) cta(T);
-  clouds(easeIO(seg(T, .15, 2.4)));
+  if (EPM.clouds) clouds(easeIO(seg(T, .15, 2.4)));
   if (EPI.top) EPI.top(T);
   subtitles(T); logo();
 };
