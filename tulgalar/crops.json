@@ -1,0 +1,115 @@
+{
+ "kerey": {
+  "file": "kerey_zhanibek.jpg",
+  "box": [
+   0,
+   0,
+   1792,
+   2240
+  ],
+  "eyes": [
+   [
+    0.31,
+    0.357
+   ],
+   [
+    0.67,
+    0.357
+   ]
+  ]
+ },
+ "tauke": {
+  "file": "tauke.jpg",
+  "box": [
+   146,
+   22,
+   1646,
+   1897
+  ],
+  "eyes": [
+   [
+    0.5,
+    0.4
+   ]
+  ]
+ },
+ "abylai": {
+  "file": "abylai.jpg",
+  "box": [
+   100,
+   63,
+   330,
+   351
+  ],
+  "eyes": [
+   [
+    0.5,
+    0.38
+   ]
+  ]
+ },
+ "kenesary": {
+  "file": "kenesary.jpg",
+  "box": [
+   146,
+   123,
+   1646,
+   1998
+  ],
+  "eyes": [
+   [
+    0.5,
+    0.38
+   ]
+  ]
+ },
+ "bukeikhan": {
+  "file": "bukeikhan1918.jpg",
+  "box": [
+   63,
+   29,
+   583,
+   679
+  ],
+  "eyes": [
+   [
+    0.5,
+    0.34
+   ]
+  ]
+ },
+ "ryskulbekov": {
+  "file": "ryskulbekov.jpg",
+  "box": [
+   23,
+   98,
+   543,
+   748
+  ],
+  "contrast": 1.35,
+  "eyes": [
+   [
+    0.5,
+    0.38
+   ]
+  ],
+  "gamma": 1.5,
+  "edge": 0.2
+ },
+ "nazarbayev": {
+  "file": "nazarbayev1991.jpg",
+  "box": [
+   424,
+   177,
+   844,
+   702
+  ],
+  "eyes": [
+   [
+    0.5,
+    0.41
+   ]
+  ],
+  "edge": 0.3
+ }
+}
