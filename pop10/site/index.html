@@ -1,0 +1,392 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Топ-10 по населению 2026 — JAS</title>
+<style>
+@font-face{font-family:IN;src:url(fonts/Inter.ttf);font-weight:100 900}
+@font-face{font-family:IT;src:url(fonts/InterTight.ttf);font-weight:100 900}
+@font-face{font-family:SR;src:url(fonts/PTSerif-Bold.ttf);font-weight:700}
+html,body{margin:0;background:#000}canvas{display:block;width:540px;height:960px}
+</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script type="module">
+// JAS · «Топ-10 стран по населению (2026)». render(T) deterministic, T = video seconds.
+// Light natural map (Web Mercator tile pyramid map/L{k}), countries from Natural Earth 10m (Baikonur = Kazakhstan).
+const W = 1080, H = 1920;
+const [VO, SH] = await Promise.all([fetch('vo/ru.json').then(r => r.json()), fetch('shapes.json').then(r => r.json())]);
+const loadImg = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+const LOGOW = await loadImg('brand/logo_white_transparent.png');
+for (const f of ['700 40px SR', '400 40px IN', '500 40px IN', '600 40px IN', '700 40px IN', '800 40px IN', '700 40px IT', '800 40px IT'])
+  await document.fonts.load(f, 'АБВабв123№×↓→«»—·#%><,');
+const out = document.getElementById('c'), ctx = out.getContext('2d');
+const mk = (w = W, h = H) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+// ------------------------------------------------ helpers
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
+const easeOut = t => 1 - Math.pow(1 - clamp(t), 3);
+const easeIO = t => { t = clamp(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+const easeBack = t => { t = clamp(t); const c = .7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+const ap = (T, t0, d = .4) => easeOut(seg(T, t0, t0 + d));
+const win = (T, a, b, fi = .4, fo = .4) => Math.min(ap(T, a, fi), 1 - ease(seg(T, b - fo, b)));
+const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function hermite(ts, vs, T) {
+  const n = ts.length; if (T <= ts[0]) return vs[0]; if (T >= ts[n - 1]) return vs[n - 1];
+  let i = 0; while (T > ts[i + 1]) i++;
+  const sl = k => { if (k <= 0 || k >= n - 1) return 0; const a = (vs[k] - vs[k - 1]) / (ts[k] - ts[k - 1]), b = (vs[k + 1] - vs[k]) / (ts[k + 1] - ts[k]); return a * b <= 0 ? 0 : 2 * a * b / (a + b); };
+  const h = ts[i + 1] - ts[i], u = (T - ts[i]) / h, u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * vs[i] + (u3 - 2 * u2 + u) * h * sl(i) + (-2 * u3 + 3 * u2) * vs[i + 1] + (u3 - u2) * h * sl(i + 1);
+}
+const hex = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const rgba = (h, a) => { const c = hex(h); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
+const C = { yel: '#FEB300', teal: '#3FC1B5', kz: '#22B573', navy: '#130B54', cream: '#F5EEDF', ink: '#1C2340', grey: '#8C93A3', red: '#E8502F' };
+// ------------------------------------------------ timing
+const SEGS = VO.segs;
+const norm = s => s.toLowerCase().replace(/[«»"—,.:!?]/g, '').replace(/ё/g, 'е');
+const S = i => SEGS[i].s, E = i => SEGS[i].e;
+function WT(i, w) { const q = norm(w); const x = SEGS[i].words.find(o => norm(o.w).startsWith(q)); if (!x) throw new Error('word ' + w); return x.s; }
+const T_CTA = S(35), END = Math.round((E(35) + 3.0) * 30) / 30;
+// ------------------------------------------------ camera (Web Mercator). key: {lon,lat,z,sy}: point lon/lat sits at (W/2, sy*H); world = 256·2^z px
+const mxu = lon => (lon + 180) / 360;
+const myu = lat => { const s = Math.sin(clamp(lat, -85, 85) * Math.PI / 180); return .5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
+const unmy = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI;
+let CAM = { x: .5, y: .5, z: 2, sy: .5 }, WPX = 1024;
+function setCam(c) { CAM = c; WPX = 256 * Math.pow(2, c.z); }
+const P = (lon, lat) => [W / 2 + (mxu(lon) - CAM.x) * WPX, H * CAM.sy + (myu(lat) - CAM.y) * WPX];
+const kmPx = lat => WPX / (40075 * Math.cos(lat * Math.PI / 180));   // screen px per km at latitude
+const KEYS = [];
+const key = (t, lon, lat, z, sy = .6) => KEYS.push([t, { x: mxu(lon), y: myu(lat), z, sy }]);
+function camAt(T) {
+  const ts = KEYS.map(k => k[0]), g = f => hermite(ts, KEYS.map(k => f(k[1])), T);
+  return { x: g(k => k.x), y: g(k => k.y), z: g(k => k.z), sy: g(k => k.sy) };
+}
+// ------------------------------------------------ map tiles
+const TILE = new Map();
+function tileImg(k, x, y) { const id = `${k}/${x}_${y}`; if (!TILE.has(id)) TILE.set(id, loadImg(`map/L${k}/${x}_${y}.jpg`)); return TILE.get(id); }
+async function drawMap() {
+  ctx.fillStyle = '#A9D9EA'; ctx.fillRect(0, 0, W, H);
+  const k = clamp(Math.ceil(CAM.z + .15), 2, 6), n = Math.pow(2, k - 1), tw = WPX / n;
+  const x0 = CAM.x - (W / 2) / WPX, x1 = CAM.x + (W / 2) / WPX, y0 = CAM.y - (H * CAM.sy) / WPX, y1 = CAM.y + (H * (1 - CAM.sy)) / WPX;
+  const jobs = [];
+  for (let ty = Math.max(0, Math.floor(y0 * n)); ty <= Math.min(n - 1, Math.floor(y1 * n)); ty++)
+    for (let tx = Math.floor(x0 * n); tx <= Math.floor(x1 * n); tx++) jobs.push([tx, ty]);
+  const ims = await Promise.all(jobs.map(([tx, ty]) => tileImg(k, ((tx % n) + n) % n, ty)));
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  jobs.forEach(([tx, ty], i) => { const im = ims[i]; if (!im) return; const sx = W / 2 + (tx / n - CAM.x) * WPX, sy = H * CAM.sy + (ty / n - CAM.y) * WPX;
+    ctx.drawImage(im, Math.floor(sx), Math.floor(sy), Math.ceil(tw + 1), Math.ceil(tw + 1)); });
+  ctx.restore();
+}
+// ------------------------------------------------ shapes
+const BB = new WeakMap();
+function rbb(r) { let b = BB.get(r); if (!b) { b = [1e9, 1e9, -1e9, -1e9]; for (const q of r) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); } BB.set(r, b); } return b; }
+function viewLL() { const l0 = (CAM.x - W / 2 / WPX) * 360 - 180, l1 = (CAM.x + W / 2 / WPX) * 360 - 180; return [l0, unmy(CAM.y + H * (1 - CAM.sy) / WPX), l1, unmy(CAM.y - H * CAM.sy / WPX)]; }
+function path(c, rings, wrap = 0) {
+  const v = viewLL(); c.beginPath();
+  for (const r of rings) { const b = rbb(r); if (b[2] + wrap < v[0] - 2 || b[0] + wrap > v[2] + 2 || b[3] < v[1] - 2 || b[1] > v[3] + 2) continue;
+    let px = -1e9, py = -1e9, first = true;
+    for (const q of r) { const p = P(q[0] + wrap, q[1]); if (!first && Math.abs(p[0] - px) + Math.abs(p[1] - py) < .9) continue; first ? c.moveTo(p[0], p[1]) : c.lineTo(p[0], p[1]); first = false; px = p[0]; py = p[1]; }
+    c.closePath(); }
+}
+const ALL = Object.values(SH).flatMap(o => o.r);
+function borders(a = 1) {
+  if (a <= 0) return; ctx.save(); ctx.lineJoin = 'round'; path(ctx, ALL);
+  ctx.strokeStyle = `rgba(255,255,255,${.55 * a})`; ctx.lineWidth = clamp(CAM.z * .35, 1.1, 2.2); ctx.stroke(); ctx.restore();
+}
+const FC = mk(), fcx = FC.getContext('2d');
+function fillC(a3, col, a = 1, o = {}) {        // filled country with glowing outline
+  if (a <= .004) return; const rings = SH[a3].r;
+  ctx.save(); ctx.globalAlpha = a; ctx.lineJoin = 'round';
+  path(ctx, rings, o.wrap || 0); ctx.fillStyle = rgba(col, o.fill ?? .55); ctx.fill('evenodd');
+  ctx.shadowColor = rgba(col, .9); ctx.shadowBlur = o.glow ?? 22; ctx.strokeStyle = rgba('#FFFFFF', .95); ctx.lineWidth = o.lw ?? 3.2; ctx.stroke();
+  ctx.shadowBlur = 0; ctx.strokeStyle = col; ctx.lineWidth = (o.lw ?? 3.2) * .55; ctx.stroke();
+  ctx.restore();
+}
+// ------------------------------------------------ text kit
+function font(c, size, weight = 700, fam = 'IN') { c.font = `${weight} ${size}px ${fam}`; }
+function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
+function title3d(txt, x, y, s, col, o = {}) {
+  ctx.save(); font(ctx, s, 700, 'SR'); ctx.textAlign = o.align || 'center'; ctx.textBaseline = 'middle'; ctx.letterSpacing = `${s * (o.ls ?? .02)}px`;
+  for (let i = 5; i >= 1; i--) { ctx.fillStyle = `rgba(40,30,20,${.10 + i * .03})`; ctx.fillText(txt, x + i * s * .010, y + i * s * .014); }
+  ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = s * .22; ctx.shadowOffsetY = s * .06; ctx.fillStyle = col || C.cream; ctx.fillText(txt, x, y);
+  ctx.restore();
+}
+function slabel(x, y, text, size = 40, o = {}) {
+  ctx.save(); font(ctx, size, 700, 'SR'); ctx.letterSpacing = `${size * (o.ls ?? .03)}px`; ctx.textAlign = o.align || 'center'; ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(20,14,8,.8)'; ctx.shadowBlur = size * .25; ctx.shadowOffsetY = size * .06; ctx.fillStyle = o.col || C.cream; ctx.fillText(text, x, y); ctx.restore();
+}
+// light pill: thin white glass with optional flag disc at left
+function pill(x, y, text, a, o = {}) {
+  if (a <= .004) return; const s = o.size || 38;
+  ctx.save(); ctx.globalAlpha *= a; font(ctx, s, o.w || 600, 'IN'); const tw = ctx.measureText(text).width, fr = o.flag ? s * .62 : 0;
+  const pw = tw + s * 1.1 + (fr ? fr * 2 + s * .35 : 0), ph = s * 1.7; const k = .86 + .14 * easeBack(a);
+  ctx.translate(x, y); ctx.scale(k, k);
+  const x0 = o.align === 'l' ? 0 : -pw / 2;
+  ctx.shadowColor = 'rgba(10,20,40,.25)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 4;
+  rr(ctx, x0, -ph / 2, pw, ph, ph / 2); ctx.fillStyle = o.bg || 'rgba(255,255,255,.88)'; ctx.fill(); ctx.shadowColor = 'transparent';
+  ctx.lineWidth = 2; ctx.strokeStyle = o.edge || 'rgba(255,255,255,1)'; ctx.stroke();
+  let tx = x0 + s * .55;
+  if (fr) { flagDisc(o.flag, x0 + ph / 2, 0, fr); tx = x0 + ph / 2 + fr + s * .35; }
+  ctx.fillStyle = o.fg || C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(text, tx, s * .04);
+  ctx.restore();
+}
+// ------------------------------------------------ flags (drawn in a circle)
+const FLAGS = {
+  ETH: (c, r) => { tri(c, r, ['#078930', '#FCDD09', '#DA121A']); c.beginPath(); c.arc(0, 0, r * .42, 0, 7); c.fillStyle = '#0F47AF'; c.fill(); star(c, 0, 0, r * .3, '#FCDD09', true); },
+  RUS: (c, r) => tri(c, r, ['#FFFFFF', '#0039A6', '#D52B1E']),
+  BGD: (c, r) => { c.fillStyle = '#006A4E'; c.fillRect(-r, -r, 2 * r, 2 * r); c.beginPath(); c.arc(-r * .1, 0, r * .48, 0, 7); c.fillStyle = '#F42A41'; c.fill(); },
+  BRA: (c, r) => { c.fillStyle = '#009C3B'; c.fillRect(-r, -r, 2 * r, 2 * r); c.beginPath(); c.moveTo(0, -r * .72); c.lineTo(r * .9, 0); c.lineTo(0, r * .72); c.lineTo(-r * .9, 0); c.closePath(); c.fillStyle = '#FFDF00'; c.fill(); c.beginPath(); c.arc(0, 0, r * .4, 0, 7); c.fillStyle = '#002776'; c.fill(); },
+  NGA: (c, r) => { c.fillStyle = '#008751'; c.fillRect(-r, -r, 2 * r, 2 * r); c.fillStyle = '#fff'; c.fillRect(-r / 3, -r, 2 * r / 3, 2 * r); },
+  PAK: (c, r) => { c.fillStyle = '#01411C'; c.fillRect(-r, -r, 2 * r, 2 * r); c.fillStyle = '#fff'; c.fillRect(-r, -r, r * .55, 2 * r); c.beginPath(); c.arc(r * .2, 0, r * .48, 0, 7); c.fillStyle = '#fff'; c.fill(); c.beginPath(); c.arc(r * .32, -r * .1, r * .42, 0, 7); c.fillStyle = '#01411C'; c.fill(); star(c, r * .42, -r * .2, r * .16, '#fff'); },
+  IDN: (c, r) => { c.fillStyle = '#CE1126'; c.fillRect(-r, -r, 2 * r, r); c.fillStyle = '#fff'; c.fillRect(-r, 0, 2 * r, r); },
+  USA: (c, r) => { for (let i = 0; i < 9; i++) { c.fillStyle = i % 2 ? '#fff' : '#B22234'; c.fillRect(-r, -r + i * 2 * r / 9, 2 * r, 2 * r / 9 + .5); } c.fillStyle = '#3C3B6E'; c.fillRect(-r, -r, r * 1.05, r * .98); c.fillStyle = '#fff'; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { c.beginPath(); c.arc(-r * .82 + j * r * .3, -r * .72 + i * r * .28, r * .055, 0, 7); c.fill(); } },
+  CHN: (c, r) => { c.fillStyle = '#EE1C25'; c.fillRect(-r, -r, 2 * r, 2 * r); star(c, -r * .35, -r * .3, r * .32, '#FFFF00'); for (const [x, y] of [[.1, -.62], [.28, -.42], [.28, -.15], [.1, .05]]) star(c, x * r, y * r, r * .1, '#FFFF00'); },
+  IND: (c, r) => { tri(c, r, ['#FF9933', '#FFFFFF', '#138808']); c.beginPath(); c.arc(0, 0, r * .22, 0, 7); c.strokeStyle = '#000080'; c.lineWidth = r * .06; c.stroke(); },
+  KAZ: (c, r) => { c.fillStyle = '#00AFCA'; c.fillRect(-r, -r, 2 * r, 2 * r); c.fillStyle = '#FEC50C'; c.beginPath(); c.arc(0, -r * .12, r * .26, 0, 7); c.fill(); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; c.beginPath(); c.moveTo(Math.cos(a) * r * .32, -r * .12 + Math.sin(a) * r * .32); c.lineTo(Math.cos(a + .1) * r * .44, -r * .12 + Math.sin(a + .1) * r * .44); c.lineTo(Math.cos(a - .1) * r * .44, -r * .12 + Math.sin(a - .1) * r * .44); c.fill(); } c.beginPath(); c.ellipse(0, r * .42, r * .5, r * .1, 0, 0, 7); c.fill(); },
+  JPN: (c, r) => { c.fillStyle = '#fff'; c.fillRect(-r, -r, 2 * r, 2 * r); c.beginPath(); c.arc(0, 0, r * .45, 0, 7); c.fillStyle = '#BC002D'; c.fill(); },
+};
+function tri(c, r, cols) { cols.forEach((cl, i) => { c.fillStyle = cl; c.fillRect(-r, -r + i * 2 * r / 3, 2 * r, 2 * r / 3 + .5); }); }
+function star(c, x, y, R, col, outline) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr2 = i % 2 ? R * .42 : R; c.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); } c.closePath(); if (outline) { c.strokeStyle = col; c.lineWidth = R * .18; c.stroke(); } else { c.fillStyle = col; c.fill(); } }
+function flagDisc(a3, x, y, r) { ctx.save(); ctx.translate(x, y); ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.clip(); FLAGS[a3](ctx, r); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); }
+function pin(a3, ll, a) {     // flag pin standing on the country
+  if (a <= .004) return; const p = P(ll[0], ll[1]), r = 30, h = 62 * easeBack(a);
+  ctx.save(); ctx.globalAlpha *= clamp(a * 2);
+  ctx.beginPath(); ctx.ellipse(p[0], p[1], 11, 5, 0, 0, 7); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fill();
+  ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+  ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0] - 9, p[1] - h + r * .6); ctx.lineTo(p[0] + 9, p[1] - h + r * .6); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.beginPath(); ctx.arc(p[0], p[1] - h, r + 4, 0, 7); ctx.fill(); ctx.shadowColor = 'transparent';
+  ctx.restore(); ctx.save(); ctx.globalAlpha *= clamp(a * 2); flagDisc(a3, p[0], p[1] - h, r); ctx.restore();
+}
+// ------------------------------------------------ people (little figures)
+const FIG = {}, FW = 10, FH = 15, PX = 12, PY = 16, COLS = 10;
+function figSprite(col) {
+  if (FIG[col]) return FIG[col]; const c = mk(28, 40), x = c.getContext('2d'); x.scale(2, 2);
+  x.fillStyle = 'rgba(0,0,0,.25)'; x.beginPath(); x.arc(7, 5.6, 3.4, 0, 7); x.fill(); rr(x, 2.2, 9.6, 9.6, 9.6, [4.8, 4.8, 1.5, 1.5]); x.fill();
+  x.fillStyle = col; x.strokeStyle = '#fff'; x.lineWidth = 1.1;
+  x.beginPath(); x.arc(7, 4.8, 3.3, 0, 7); x.fill(); x.stroke(); rr(x, 2.2, 9, 9.6, 9.6, [4.8, 4.8, 1.5, 1.5]); x.fill(); x.stroke();
+  return FIG[col] = c;
+}
+// column of n figures growing up from base (x,y screen); u: 0..1 reveal; o.cols
+function column(x, y, n, col, u, o = {}) {
+  const cols = o.cols || COLS, m = Math.floor(n), shown = m * clamp(u), spr = figSprite(col), sc = o.sc || 1;
+  ctx.save(); ctx.globalAlpha *= o.a ?? 1;
+  for (let i = 0; i < m; i++) { const k = clamp(shown - i); if (k <= 0) break;
+    const r = Math.floor(i / cols), cc = i % cols, fx = x + (cc - (cols - 1) / 2) * PX * sc, fy = y - (r + 1) * PY * sc;
+    const s = easeBack(k) * sc, dy = (1 - easeOut(k)) * 26;
+    ctx.drawImage(spr, fx - 7 * s, fy - dy - 10 * s + PY * sc / 2 - 2, 14 * s, 20 * s); }
+  ctx.restore();
+  return y - Math.ceil(shown / cols) * PY * sc;      // current top
+}
+function ghostCol(x, y, n, a, o = {}) {   // dashed outline of an empty column
+  if (a <= .004) return; const cols = o.cols || COLS, rows = Math.ceil(n / cols), w = cols * PX + 10, h = rows * PY + 6;
+  ctx.save(); ctx.globalAlpha *= a; ctx.setLineDash([12, 9]); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 8;
+  rr(ctx, x - w / 2, y - h * ease(a), w, h * ease(a), 10); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fill(); ctx.restore();
+}
+const fmt = v => v >= 1000 ? (v / 1000).toFixed(2).replace('.', ',') + ' млрд' : Math.round(v) + ' млн';
+function counter(x, y, val, u, a, o = {}) {
+  if (a <= .004) return; const v = val * easeOut(u), s = o.size || 84;
+  let txt = val >= 1000 ? (v / 1000).toFixed(2).replace('.', ',') : val % 1 ? v.toFixed(1).replace('.', ',') : String(Math.round(v)); const unit = val >= 1000 ? ' млрд' : ' млн';
+  ctx.save(); ctx.globalAlpha *= a; const k = .8 + .2 * easeBack(a); ctx.translate(x, y); ctx.scale(k, k);
+  font(ctx, s, 700, 'SR'); const w1 = ctx.measureText(txt).width; font(ctx, s * .5, 700, 'SR'); const w2 = ctx.measureText(unit).width;
+  title3d(txt, -(w1 + w2) / 2 + w1 / 2, 0, s, o.col || '#FFE08A');
+  title3d(unit, (w1 + w2) / 2 - w2 / 2, s * .14, s * .5, C.cream);
+  ctx.restore();
+}
+// ------------------------------------------------ subtitles: thin white, whole phrase, no plate (Arunur 08.12)
+const CH = [];
+for (const s of SEGS) { let cur = [], len = 0; const push = () => { if (cur.length) CH.push({ w: cur, s: cur[0].s, e: cur[cur.length - 1].e }); cur = []; len = 0; };
+  s.words.forEach((w, i) => { const L = w.w.length + 1; if (cur.length && len + L > 26) push(); cur.push(w); len += L; if (/[,:;]$/.test(w.w) && len > 12 && i < s.words.length - 2) push(); }); push(); }
+for (let i = 0; i < CH.length; i++) CH[i].end = Math.min(CH[i].e + .3, CH[i + 1] ? CH[i + 1].s : 1e9);
+function subtitles(T) {
+  const ch = CH.find(c => T >= c.s - .03 && T < c.end); if (!ch) return;
+  const sz = 46, y = H * .8; font(ctx, sz, 500, 'IN');
+  const t = ch.w.map(w => w.w).join(' '), tw = ctx.measureText(t).width, sc = Math.min(1, 940 / tw);
+  const a = ease(seg(T, ch.s - .08, ch.s + .1)) * (1 - ease(seg(T, ch.end - .1, ch.end)));
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, y); ctx.scale(sc, sc); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 2; ctx.fillStyle = '#fff'; ctx.fillText(t, 0, 0); ctx.restore();
+}
+// ------------------------------------------------ data
+const LIST = [
+  { a: 'ETH', n: 10, name: 'Эфиопия', pop: 139, ll: [39.3, 8.6], seg: 2 },
+  { a: 'RUS', n: 9, name: 'Россия', pop: 143, ll: [96, 61.5], seg: 6 },
+  { a: 'BGD', n: 8, name: 'Бангладеш', pop: 178, ll: [90.2, 23.9], seg: 8 },
+  { a: 'BRA', n: 7, name: 'Бразилия', pop: 214, ll: [-50, -11], seg: 13 },
+  { a: 'NGA', n: 6, name: 'Нигерия', pop: 242, ll: [8, 9.6], seg: 15 },
+  { a: 'PAK', n: 5, name: 'Пакистан', pop: 259, ll: [69.6, 29.6], seg: 17 },
+  { a: 'IDN', n: 4, name: 'Индонезия', pop: 288, ll: [110.3, -7.3], seg: 19 },
+  { a: 'USA', n: 3, name: 'США', pop: 349, ll: [-99, 38.5], seg: 22 },
+  { a: 'CHN', n: 2, name: 'Китай', pop: 1412, ll: [104, 33], seg: 26 },
+  { a: 'IND', n: 1, name: 'Индия', pop: 1476, ll: [78.6, 21.5], seg: 29 },
+];
+LIST.forEach((c, i) => { c.t = S(c.seg); c.tEnd = i < 9 ? S(LIST[i + 1].seg) : T_CTA; c.dots = Math.round(c.pop / 2.5); });
+LIST[0].tEnd = S(5) + .3; LIST[7].tEnd = S(24) + .3; LIST[9].tEnd = S(32) + .1;
+const BY = Object.fromEntries(LIST.map(c => [c.a, c]));
+const KZ = { ll: [67, 48.2], pop: 20.5, dots: 8 };
+// ------------------------------------------------ camera script
+const t = {
+  eth: S(2), ethSea: WT(4, 'без'), kz1: S(5), rus: S(6), rusSparse: WT(7, 'по'), bgd: S(8), bgdKz: WT(9, 'восемнадцать'), bgd9: WT(10, 'людей'),
+  jpn: S(11), jpn12: S(12), bra: S(13), nga: S(15), ngaAf: S(16), pak: S(17), idn: S(19), idnIsl: S(20), java: WT(21, 'живут'), usa: S(22),
+  giants: S(24), x4: WT(25, 'четыре'), chn: S(26), chnDown: S(28), ind: S(29), ind23: WT(31, 'обогнала'), kz2: S(32), kz72: WT(34, 'поместится'),
+};
+key(0, 96, 26, 3.55, .55); key(t.eth - .9, 92, 24, 3.6, .55);
+key(t.eth + .1, 39.3, 8.6, 5.55, .6); key(t.kz1 - .2, 39.6, 8.8, 5.62, .6);
+key(t.kz1 + 1.0, 66.5, 48, 4.75, .52); key(t.rus - .25, 67.5, 50, 4.6, .52);
+key(t.rus + .8, 95, 57, 3.8, .5); key(t.bgd - .25, 95.5, 57, 3.85, .5);
+key(t.bgd + .75, 86, 25, 4.95, .6); key(t.jpn - .25, 85.5, 25.5, 5.0, .6);
+key(t.jpn + .8, 138, 37, 5.25, .5); key(t.bra - .25, 138.5, 37.2, 5.3, .5);
+key(t.bra + .45, 45, 5, 3.15, .5); key(t.bra + 1.1, -51, -12, 4.5, .6); key(t.nga - .2, -50.5, -12, 4.55, .6);
+key(t.nga + .85, 8, 9.6, 5.35, .6); key(t.pak - .2, 8.5, 9.8, 5.4, .6);
+key(t.pak + .85, 69.6, 29.6, 5.25, .6); key(t.idn - .2, 70, 29.4, 5.3, .6);
+key(t.idn + .85, 116, -3, 4.55, .55); key(t.usa - .2, 113.5, -4.5, 4.75, .57);
+key(t.usa + .45, 10, 8, 3.15, .5); key(t.usa + 1.1, -99, 38.5, 4.45, .62); key(t.giants - .1, -98.5, 38.7, 4.5, .62);
+key(t.giants + .6, -10, 10, 3.15, .5); key(t.giants + 1.35, 92, 28, 4.3, .74); key(t.chn - .1, 92, 28, 4.35, .74);
+key(t.ind23 + 1.5, 91.5, 28, 4.42, .74); key(t.kz2 - .1, 91.5, 28.5, 4.42, .74);
+key(t.kz2 + 1.0, 73, 36, 4.55, .52); key(T_CTA - .2, 73, 36, 4.6, .52);
+key(T_CTA + 1.4, 40, 5, 3.15, .5); key(END, 40, 5, 3.12, .5);
+// ------------------------------------------------ scene drawing
+const LOGO = (() => { const w = 190, c = mk(w, Math.round(w * LOGOW.height / LOGOW.width)); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(LOGOW, 0, 0, c.width, c.height); return c; })();
+function logo() { ctx.save(); ctx.globalAlpha = .92; ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 14; ctx.drawImage(LOGO, W / 2 - LOGO.width / 2, 48); ctx.restore(); }
+function header(T, c) {      // big «#10» header + name
+  const a = win(T, c.t - .1, c.tEnd - .05, .35, .3); if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a; const k = .85 + .15 * easeBack(seg(T, c.t - .1, c.t + .35)); ctx.translate(70, 320); ctx.scale(k, k);
+  font(ctx, 120, 700, 'SR'); const hw = ctx.measureText('#').width + 120 * .02;
+  title3d('#', 0, 0, 120, C.yel, { align: 'left' }); title3d(String(c.n), hw, 0, 120, '#F3EBDD', { align: 'left' }); ctx.restore();
+}
+function shownFill(T) {      // countries already shown stay teal
+  for (const c of LIST) { const on = ap(T, c.tEnd - .1, .6); if (on > 0 && T > c.tEnd - .1) fillC(c.a, C.teal, on, { fill: .42, glow: 8, lw: 2.2 }); }
+}
+function curFill(T, c) { const a = win(T, c.t - .15, c.tEnd + .25, .45, .4); fillC(c.a, C.yel, a * (.85 + .15 * Math.sin(T * 5)), { fill: .5 }); }
+function stack(T, c, o = {}) {        // pin + column + counter + name pill for a country
+  const a = win(T, c.t, c.tEnd + (o.keep || 0), .3, .35); if (a <= 0) return;
+  const p = P(c.ll[0], c.ll[1]), bx = p[0] + (o.dx ?? 70), by = p[1] - (o.dy ?? 4);
+  const u = easeOut(seg(T, c.t + .25, c.t + .25 + (o.grow || 1.1)));
+  ctx.save(); ctx.globalAlpha = a;
+  const top = column(bx, by, c.dots, C.yel, u, o);
+  counter(bx, top - 58, c.pop, u, ap(T, c.t + .25, .3), { size: o.cs || 78 });
+  ctx.restore();
+  pin(c.a, c.ll, a * ap(T, c.t - .05, .4));
+  pill(p[0], p[1] + 54, c.name, a * ap(T, c.t + .1, .35), { flag: c.a, size: 36, w: 700 });
+}
+// Russia: sparse figures over its territory
+const RUSD = (() => { const r = rng(9), o = []; const ring = SH.RUS.r.reduce((m, q) => q.length > m.length ? q : m, []);
+  const inside = (x, y) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  while (o.length < 70) { const x = 30 + r() * 150, y = 45 + r() * 27; if (inside(x, y)) o.push([x, y, r()]); } return o; })();
+// Indonesia islands scatter
+const IDND = (() => { const r = rng(4), o = []; const rings = SH.IDN.r.filter(q => q.length > 12);
+  const inside = (ring, x, y) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  let guard = 0; while (o.length < 90 && guard++ < 50000) { const x = 95 + r() * 46, y = -10 + r() * 16; if (rings.some(q => inside(q, x, y))) o.push([x, y, r()]); } return o; })();
+const JAVA = (() => { const r = rng(12); return Array.from({ length: 52 }, () => [106.5 + r() * 7.5, -6.6 - r() * 1.4 + (r() - .5) * .3]); })();
+// KZ silhouette in local km (for true-scale comparison)
+const KZKM = (() => { const ring = SH.KAZ.r.reduce((m, q) => q.length > m.length ? q : m, []); const lat0 = 48, lon0 = 67;
+  return ring.map(q => [(q[0] - lon0) * 111.32 * Math.cos(q[1] * Math.PI / 180), -(q[1] - lat0) * 110.57]); })();
+function kzShape(x, y, pxPerKm, col, a, o = {}) {
+  if (a <= .004) return; ctx.save(); ctx.globalAlpha *= a; ctx.beginPath();
+  KZKM.forEach((q, i) => { const X = x + q[0] * pxPerKm, Y = y + q[1] * pxPerKm; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.closePath();
+  ctx.fillStyle = rgba(col, o.fill ?? .6); ctx.fill(); ctx.lineJoin = 'round'; ctx.strokeStyle = '#fff'; ctx.lineWidth = o.lw ?? 3; ctx.shadowColor = rgba(col, .9); ctx.shadowBlur = o.glow ?? 14; ctx.stroke(); ctx.restore();
+}
+// ------------------------------------------------ render
+window.END = END;
+window.render = async function (T) {
+  setCam(camAt(T)); await drawMap(); borders();
+  shownFill(T);
+  // ---- intro: India & China pulse with «?»
+  { const a = win(T, 0, t.eth - .2, .01, .45);
+    if (a > 0) { for (const [a3, ll, ph] of [['IND', [78.6, 22], 0], ['CHN', [103, 34], .5]]) {
+        const pu = .5 + .5 * Math.sin(T * 4.2 + ph * 3); fillC(a3, C.yel, a * (.55 + .4 * pu), { fill: .35 + .2 * pu });
+        const p = P(ll[0], ll[1]); const r = rng(a3 === 'IND' ? 3 : 5);
+        for (let i = 0; i < 40; i++) { const dx = (r() - .5) * (a3 === 'IND' ? 200 : 300), dy = (r() - .5) * (a3 === 'IND' ? 220 : 200), ph2 = r();
+          const k = .5 + .5 * Math.sin(T * 3 + ph2 * 6.28); ctx.save(); ctx.globalAlpha = a * (.4 + .6 * k); const s = figSprite(C.yel); ctx.drawImage(s, p[0] + dx - 6, p[1] + dy - 9, 12, 17); ctx.restore(); }
+        const q = ap(T, .35 + ph, .4); ctx.save(); ctx.globalAlpha = a * q; title3d('?', p[0], p[1] - 40 - 8 * Math.sin(T * 3 + ph * 4), 150 * (.8 + .2 * easeBack(q)), '#FFE08A'); ctx.restore(); }
+      ctx.save(); ctx.globalAlpha = a; const k = ap(T, .05, .5); ctx.translate(W / 2, 330); ctx.scale(.9 + .1 * k, .9 + .1 * k);
+      title3d('ТОП-10', 0, -40, 128, C.cream); title3d('ПО НАСЕЛЕНИЮ · 2026', 0, 64, 52, '#FFE08A', { ls: .06 }); ctx.restore(); } }
+  // ---- countries
+  for (const c of LIST) if (T > c.t - .3 && T < c.tEnd + .6) curFill(T, c);
+  // Ethiopia: dashed ring «нет моря»
+  { const c = BY.ETH; stack(T, c);
+    const a = win(T, t.ethSea, t.kz1 + .2, .45, .35); if (a > 0) { const p = P(39.5, 8.8); ctx.save(); ctx.globalAlpha = a; ctx.setLineDash([16, 12]); ctx.lineDashOffset = -T * 30; ctx.lineWidth = 4; ctx.strokeStyle = '#fff';
+      ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 8; ctx.beginPath(); ctx.ellipse(p[0], p[1], 300 * easeOut(a), 250 * easeOut(a), -.2, 0, 7); ctx.stroke(); ctx.restore();
+      pill(p[0] - 150, p[1] + 290, 'нет моря', a, { size: 36, w: 700 }); } }
+  // Kazakhstan flash (largest landlocked)
+  { const a = win(T, t.kz1 + .35, t.rus + .3, .35, .45); if (a > 0) { fillC('KAZ', C.kz, a, { fill: .55 }); const p = P(KZ.ll[0], KZ.ll[1]);
+      pin('KAZ', KZ.ll, a); pill(W / 2, p[1] + 150, '№1 по площади без выхода к океану', a, { size: 34, w: 700, flag: 'KAZ' }); } }
+  // Russia
+  { const c = BY.RUS; const a = win(T, t.rusSparse - .2, c.tEnd + .2, .5, .4);
+    if (a > 0) { const s = figSprite('#FFFFFF'); RUSD.forEach(([lon, lat, ph], i) => { const k = ap(T, t.rusSparse - .2 + i * .012, .3); if (k <= 0) return; const p = P(lon, lat); ctx.save(); ctx.globalAlpha = a * k * .95; ctx.drawImage(s, p[0] - 6, p[1] - 9 - (1 - k) * 10, 12, 17); ctx.restore(); }); }
+    stack(T, c, { dx: 80 }); }
+  // Bangladesh vs Kazakhstan (true scale)
+  { const c = BY.BGD; const p = P(c.ll[0], c.ll[1]);
+    const ak = win(T, t.bgdKz, c.tEnd + .1, .5, .35);
+    if (ak > 0) { const kp = [p[0] - 330, p[1] - 160]; kzShape(kp[0], kp[1], kmPx(c.ll[1]), C.kz, ak, { fill: .5 });
+      slabel(kp[0], kp[1] - 10, 'Казахстан', 34); pill(p[0] + 80, p[1] - 330, 'в 18 раз меньше', ak * ap(T, t.bgdKz + .3, .35), { size: 34, w: 700 });
+      const ac = ap(T, t.bgd9 - .1, .4); if (ac > 0) { ctx.save(); ctx.globalAlpha = ak; column(kp[0], kp[1] + 130, KZ.dots, C.kz, ac); counter(kp[0], kp[1] + 130 - 16 - 50, 20.5, ac, ac, { size: 52 }); ctx.restore(); } }
+    stack(T, c, { dx: 90, grow: 1.3 });
+    const a9 = win(T, t.bgd9 + .5, c.tEnd + .1, .4, .3); if (a9 > 0) { ctx.save(); ctx.globalAlpha = a9; title3d('×9', p[0] + 260, p[1] - 70, 96, '#FFE08A'); ctx.restore(); } }
+  // Japan out of the top-10
+  { const a = win(T, t.jpn + .1, t.bra + .1, .35, .35); if (a > 0) { fillC('JPN', '#9AA3B2', a * (1 - .6 * ease(seg(T, t.jpn12 + .6, t.bra))), { fill: .55, glow: 10 });
+      ctx.save(); ctx.globalAlpha = a; const k = .7 + .3 * easeBack(seg(T, t.jpn12 - .2, t.jpn12 + .25)); ctx.translate(W / 2, 560); ctx.scale(k, k);
+      title3d('ЯПОНИЯ — №12', 0, 0, 92, C.cream); ctx.restore(); pin('JPN', [139.5, 36.5], a);
+      pill(W / 2, 680, 'вылетела из десятки', a * ap(T, t.jpn + .5, .35), { size: 34, w: 600 }); } }
+  stack(T, BY.BRA);
+  stack(T, BY.NGA); { const c = BY.NGA, a = win(T, t.ngaAf, c.tEnd + .1, .35, .3); if (a > 0) { const p = P(c.ll[0], c.ll[1]); pill(p[0] - 10, p[1] + 128, '№1 в Африке', a, { size: 34, w: 800, bg: 'rgba(254,179,0,.95)', edge: '#fff' }); } }
+  stack(T, BY.PAK);
+  // Indonesia: islands → Java
+  { const c = BY.IDN; const a = win(T, t.idnIsl - .2, c.tEnd + .1, .4, .35);
+    if (a > 0) { const s = figSprite(C.yel); const mv = easeIO(seg(T, t.java - .3, t.java + .9));
+      IDND.forEach(([lon, lat, ph], i) => { const k = ap(T, t.idnIsl - .2 + i * .01, .3); if (k <= 0) return; const j = i < JAVA.length * 1.0 && ph < .62 ? JAVA[i % JAVA.length] : null;
+        const L = j ? [lerp(lon, j[0], mv), lerp(lat, j[1], mv)] : [lon, lat]; const p = P(L[0], L[1]); ctx.save(); ctx.globalAlpha = a * k * (j ? 1 : 1 - .45 * mv); ctx.drawImage(s, p[0] - 6, p[1] - 9, 12, 17); ctx.restore(); });
+      const aj = ap(T, t.java + .6, .35); if (aj > 0) { const p = P(110.3, -7.4); pill(p[0], p[1] + 110, '> 50% живут на Яве', a * aj, { size: 36, w: 800, bg: 'rgba(254,179,0,.95)' }); } }
+    { const p = P(c.ll[0], c.ll[1]); const a2 = win(T, t.idn, t.java - .2, .3, .3); if (a2 > 0) pill(W / 2, 560, 'больше 17 000 островов', a2 * ap(T, t.idnIsl, .35), { size: 36, w: 700 }); }
+    stack(T, c, { dx: 0, dy: 160, grow: 1.0 }); }
+  stack(T, BY.USA, { keep: 0 });
+  // giants: USA column vs two empty giant columns
+  const pi = P(BY.IND.ll[0], BY.IND.ll[1]), pc = P(BY.CHN.ll[0], BY.CHN.ll[1]);
+  const gx = { ind: pi[0] + 20, chn: pc[0] + 60, usa: 110 };
+  { const a = win(T, t.giants + .3, t.kz2 + .3, .45, .4);
+    if (a > 0) { ctx.save(); ctx.globalAlpha = a; const by = Math.max(pi[1], pc[1]) - 10;
+      ghostCol(gx.ind, pi[1] - 6, BY.IND.dots, a); ghostCol(gx.chn, pc[1] - 6, BY.CHN.dots, a);
+      const ua = win(T, t.giants + .3, t.kz2 + .2, .45, .4); column(gx.usa, by, BY.USA.dots, C.teal, ua); ctx.globalAlpha = a * ua; counter(gx.usa, by - Math.ceil(BY.USA.dots / COLS) * PY - 50, 349, 1, 1, { size: 56 }); pill(gx.usa, by + 52, 'США', 1, { flag: 'USA', size: 32, w: 700 });
+      ctx.restore();
+      const ax = win(T, t.x4 - .1, t.chn + .1, .3, .3); if (ax > 0) { ctx.save(); ctx.globalAlpha = ax; const k = .6 + .4 * easeBack(seg(T, t.x4 - .1, t.x4 + .3)); ctx.translate(W / 2 - 40, 560); ctx.scale(k, k); title3d('×4', 0, 0, 190, '#FFE08A'); ctx.restore(); } } }
+  // China & India columns fill the ghosts
+  for (const [c, x, p, t0] of [[BY.CHN, gx.chn, pc, t.chn], [BY.IND, gx.ind, pi, t.ind]]) {
+    const a = win(T, t0, t.kz2 + .3, .3, .4); if (a <= 0) continue; const u = easeOut(seg(T, t0 + .2, t0 + 1.6));
+    ctx.save(); ctx.globalAlpha = a; const top = column(x, p[1] - 6, c.dots, c === BY.IND ? C.yel : '#FFCF4A', u); counter(x, top - 50, c.pop, u, ap(T, t0 + .2, .3), { size: 64 }); ctx.restore();
+    pill(p[0] + 40, p[1] + 70, `#${c.n} ${c.name}`, a * ap(T, t0, .35), { flag: c.a, size: 34, w: 700 });
+  }
+  { const a = win(T, t.chnDown, t.kz2 + .3, .35, .4); if (a > 0) { const top = pc[1] - 6 - Math.ceil(BY.CHN.dots / COLS) * PY; pill(gx.chn + 150, top + 60, '↓ с 2022', a, { size: 34, w: 800, fg: '#fff', bg: 'rgba(232,80,47,.92)' }); } }
+  { const a = win(T, t.ind23, t.kz2 + .3, .35, .4); if (a > 0) { const top = pi[1] - 6 - Math.ceil(BY.IND.dots / COLS) * PY; pill(gx.ind - 160, top + 60, 'обогнала в 2023', a, { size: 34, w: 800, bg: 'rgba(254,179,0,.95)' }); } }
+  // Kazakhstan finale: 20.5 M, 72 Kazakhstans fit into India
+  { const a = win(T, t.kz2 - .1, T_CTA + .3, .45, .45);
+    if (a > 0) { fillC('KAZ', C.kz, a, { fill: .55 }); const p = P(KZ.ll[0], KZ.ll[1]); pin('KAZ', KZ.ll, a);
+      const u = ap(T, t.kz2 + .3, .8); ctx.save(); ctx.globalAlpha = a; const top = column(p[0] + 150, p[1] + 10, KZ.dots, C.kz, u, { sc: 2, cols: 4 }); counter(p[0] + 150, top - 52, 20.5, u, u, { size: 66 }); ctx.restore();
+      const n = 72, q = P(BY.IND.ll[0], BY.IND.ll[1]), t0 = t.kz72 - .1, dur = 2.6; let landed = 0;
+      for (let i = 0; i < n; i++) { const ti = t0 + i / n * dur, k = easeIO(seg(T, ti, ti + .55)); if (T < ti) break; if (k >= 1) landed++;
+        const gx2 = q[0] - 10 + ((i % 9) - 4) * 38 + (Math.floor(i / 9) % 2) * 10, gy2 = q[1] - 190 + Math.floor(i / 9) * 36;
+        const x = lerp(p[0], gx2, k), y = lerp(p[1], gy2, k) - Math.sin(k * Math.PI) * 120; kzShape(x, y, .024 * (1 + .25 * Math.sin(k * Math.PI)), C.kz, a * clamp(k * 4), { fill: .85, lw: 1.2, glow: 4 }); }
+      const ca = ap(T, t0 + .5, .3); if (ca > 0 && landed > 0) { ctx.save(); ctx.globalAlpha = a * ca; title3d('×' + landed, q[0] + 230, q[1] - 40, 110, '#9BF0C4'); ctx.restore(); } } }
+  // ---- headers & text overlays
+  for (const c of LIST) header(T, c);
+  // ---- CTA: world with all shown countries, rising figure «ты»
+  { const a = ap(T, T_CTA - .05, .5);
+    if (a > 0) {
+      ctx.save(); ctx.globalAlpha = a * .45; ctx.fillStyle = C.navy; ctx.fillRect(0, 0, W, H); ctx.restore();
+      ctx.save(); ctx.globalAlpha = a; const y = 560; const k = .85 + .15 * easeBack(a); ctx.translate(W / 2, y); ctx.scale(k, k);
+      title3d('Готовишься к ЕНТ?', 0, -70, 82, C.cream);
+      ctx.restore();
+      // a column of figures with one golden «ты» climbing to the top
+      const u = ap(T, T_CTA + .2, 1.6), bx = W / 2, by = 1240; ctx.save(); ctx.globalAlpha = a; column(bx, by, 60, '#FFFFFF', u, { a: .9, sc: 2.2 });
+      const climb = easeIO(seg(T, T_CTA + .9, T_CTA + 2.6)), yy = by + 10 - climb * (6 * PY * 2.2 + 40); const s = figSprite(C.yel); ctx.drawImage(s, bx - 24, yy - 70, 48, 68);
+      slabel(bx + 50, yy - 40, 'это ты', 46, { col: '#FFE08A', align: 'left' }); ctx.restore();
+      pill(W / 2, 1360, 'ссылка в шапке профиля ↑', a * ap(T, T_CTA + .5, .4), { size: 42, w: 800, bg: 'rgba(254,179,0,.96)' });
+      ctx.save(); ctx.globalAlpha = a * ap(T, T_CTA + 1, .5) * .8; font(ctx, 24, 500, 'IN'); ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+      ctx.fillText('Данные: ООН / Worldometer 2026, БНС РК на 01.01.2026', W / 2, H - 120); ctx.restore();
+    } }
+  // final 1.3 s: navy with big logo
+  { const a = ease(seg(T, END - 1.5, END - 1.0)); if (a > 0) { ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = C.navy; ctx.fillRect(0, 0, W, H);
+      const w = 440, h = w * LOGOW.height / LOGOW.width, k = .92 + .08 * easeOut(seg(T, END - 1.5, END - .6)); ctx.translate(W / 2, H / 2 - 40); ctx.scale(k, k); ctx.drawImage(LOGOW, -w / 2, -h / 2, w, h);
+      font(ctx, 40, 700, 'IN'); ctx.fillStyle = C.yel; ctx.textAlign = 'center'; ctx.fillText('ссылка в шапке профиля', 0, h / 2 + 80); ctx.restore(); } }
+  if (T < END - 1.0) logo();
+  subtitles(T);
+};
+window.ready = true;
+</script></body></html>

@@ -1,0 +1,1 @@
+Топ-10 по населению (JAS, RU, Egor). Карта: python3 prep/build_map.py (AWS terrarium z6 + Natural Earth) -> site/map; prep/shapes.py -> site/shapes.json; prep/vo_build.py; record.cjs по кускам; prep/sfx.py + zheltoqsan/mix.py.
