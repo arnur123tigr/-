@@ -14,10 +14,10 @@ canvas{display:block;width:540px;height:960px}
 // JAS «Топ-10 самых длинных рек» — Web Mercator paper map (tiles/), light satellite opening, rivers drawn source -> mouth.
 // render(T) is deterministic (T = video seconds). Timing: vo/ru.json (vo_build.py). Events for the sound: window.CUES.
 const W = 1080, H = 1920;
-const [VO, SH, RV, TIX] = await Promise.all(['vo/ru.json', 'shapes.json', 'rivers.json', 'tiles/index.json'].map(f => fetch(f).then(r => r.json())));
+const [VO, SH, RV, TIX] = await Promise.all(['vo/ru.json', 'shapes.json', 'rivers.json', 'tiles4/index.json'].map(f => fetch(f).then(r => r.json())));
 const loadImg = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 const TILES = {};
-await Promise.all(Object.entries(TIX).flatMap(([z, l]) => l.map(async ([x, y]) => { TILES[`${z}/${x}/${y}`] = await loadImg(`tiles/${z}/${x}_${y}.jpg`); })));
+await Promise.all(Object.entries(TIX).flatMap(([z, l]) => l.map(async ([x, y]) => { TILES[`${z}/${x}/${y}`] = await loadImg(`tiles4/${z}/${x}_${y}.jpg`); })));
 const [SAT, SAT0, LOGOW] = await Promise.all([loadImg('img/satL48.jpg'), loadImg('img/satL8.jpg'), loadImg('brand/logo_white_transparent.png')]);
 for (const f of ['700 40px SR', '500 40px IN', '600 40px IN', '700 40px IN', '800 40px IN'])
   await document.fonts.load(f, 'АБВабвЁё123#?«»—·↑ӨөҚқ');
@@ -49,7 +49,7 @@ const SI = q => { q = norm(q); const i = SEGS.findIndex(s => norm(s.text).starts
 const S = q => SEGS[SI(q)].s, E = q => SEGS[SI(q)].e;
 function WT(q, w, k = 0) { const s = SEGS[SI(q)], n = norm(w); const xs = s.words.filter(o => norm(o.w).startsWith(n)); return (xs[k] || xs[0] || { s: s.s }).s; }
 // ---------------------------------------------------------------- Mercator camera
-const TS = 256;
+const TS = 256; const LMAX = +Object.keys(TIX).sort((a, b) => b - a)[0];
 const mxw = lon => (lon + 180) / 360;
 const myw = lat => { lat = clamp(lat, -84, 84) * Math.PI / 180; return (1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2; };
 const ilat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI;
@@ -83,20 +83,20 @@ function camAt(keys, T) {
   const L = keys[keys.length - 1]; return L[1];
 }
 // ---------------------------------------------------------------- map drawing
-function drawTiles(alpha = 1) {
-  ctx.save(); ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-  const want = clamp(Math.ceil(CAM.z - .15), 3, 7);
-  for (let L = 3; L <= want; L++) {
-    const n = Math.pow(2, L), s = WS / n;   // tile size on screen
-    const x0 = Math.floor((CAM.x - W / 2 / WS) * n), x1 = Math.floor((CAM.x + W / 2 / WS) * n);
-    const y0 = Math.max(0, Math.floor((CAM.y - H * CAM.cy / WS) * n)), y1 = Math.min(n - 1, Math.floor((CAM.y + H * (1 - CAM.cy) / WS) * n));
-    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-      const im = TILES[`${L}/${((tx % n) + n) % n}/${ty}`]; if (!im) continue;
-      const sx = (tx / n - CAM.x) * WS + W / 2, sy = (ty / n - CAM.y) * WS + H * CAM.cy;
-      ctx.drawImage(im, Math.floor(sx), Math.floor(sy), Math.ceil(s + 1), Math.ceil(s + 1));
-    }
+function drawLevel(L, alpha) {
+  const n = Math.pow(2, L), s = WS / n; if (alpha <= 0) return; ctx.globalAlpha = alpha;
+  const x0 = Math.floor((CAM.x - W / 2 / WS) * n), x1 = Math.floor((CAM.x + W / 2 / WS) * n);
+  const y0 = Math.max(0, Math.floor((CAM.y - H * CAM.cy / WS) * n)), y1 = Math.min(n - 1, Math.floor((CAM.y + H * (1 - CAM.cy) / WS) * n));
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+    const im = TILES[`${L}/${((tx % n) + n) % n}/${ty}`] || null; if (!im) continue;
+    const sx = (tx / n - CAM.x) * WS + W / 2, sy = (ty / n - CAM.y) * WS + H * CAM.cy;
+    ctx.drawImage(im, sx, sy, s + .75, s + .75);     // sub-pixel positions: no 1-px snapping (was the shake)
   }
-  // fill above/below the mercator world with water colour
+}
+function drawTiles() {   // continuous level of detail: the finer level fades in, nothing pops
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  const zf = clamp(CAM.z + .35, 3, LMAX), L0 = Math.floor(zf), f = zf - L0;
+  drawLevel(Math.max(3, L0 - 1), 1); drawLevel(L0, 1); if (L0 + 1 <= LMAX && f > 0) drawLevel(L0 + 1, ease(f));
   ctx.restore();
 }
 function drawSat(alpha) {   // satL48: plate carrée lon 18..108, lat 66..20, 48 px/deg; drawn in 1° strips onto Mercator
@@ -109,19 +109,23 @@ function drawSat(alpha) {   // satL48: plate carrée lon 18..108, lat 66..20, 48
   ctx.restore();
 }
 function pathLL(c, pts, close) { c.beginPath(); pts.forEach((q, i) => { const p = P(q[0], q[1]); i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }); if (close) c.closePath(); }
+const PAL = ['#FF3B5C', '#FF4FD8', '#A86BFF', '#3D9BFF', '#19E3D0', '#B6F03C', '#4FD8FF', '#FF8A2B', '#C77DFF', '#2BF07A', '#FFD23D'];
 const CTRY = Object.fromEntries(SH.countries.map(c => [c.a, c.r]));
 function drawBorders(a = 1) {
   if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; ctx.lineJoin = 'round';
   const zk = clamp((CAM.z - 2.5) / 3, .6, 1.4);
   ctx.beginPath(); for (const c of SH.countries) for (const r of c.r) { r.forEach((q, i) => { const p = P(q[0], q[1]); i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); }); }
-  ctx.strokeStyle = 'rgba(70,52,40,.30)'; ctx.setLineDash([7 * zk, 5 * zk]); ctx.lineWidth = 1.7 * zk; ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+  ctx.strokeStyle = 'rgba(255,255,255,.38)'; ctx.lineWidth = 1.5 * zk; ctx.stroke(); ctx.restore();
 }
-function countryFill(code, col, a, glow = true) {
-  if (a <= 0) return; const rs = code === 'KAZ' ? SH.kaz : CTRY[code]; if (!rs) return;
-  ctx.save(); ctx.globalAlpha = a; ctx.beginPath();
-  for (const r of rs) r.forEach((q, i) => { const p = P(q[0], q[1]); i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); });
-  ctx.fillStyle = rgba(col, .26); ctx.fill('evenodd');
-  if (glow) { ctx.lineJoin = 'round'; ctx.strokeStyle = rgba(col, .35); ctx.lineWidth = 14; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3.2; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.stroke(); }
+function countryFill(code, col, a, glow = true) {   // vivid water10-style: dense fill, inner glow, glowing outline
+  if (a <= 0) return; const rs = code === 'KAZ' ? SH.kaz : CTRY[code]; if (!rs) return; const kz = code === 'KAZ';
+  const path = () => { ctx.beginPath(); for (const r of rs) r.forEach((q, i) => { const p = P(q[0], q[1]); i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); }); };
+  ctx.save(); ctx.globalAlpha = a; ctx.lineJoin = 'round'; path();
+  ctx.fillStyle = rgba(col, kz ? .5 : .46); ctx.fill('evenodd');
+  if (glow) {
+    ctx.save(); ctx.clip('evenodd'); path(); ctx.strokeStyle = col; ctx.lineWidth = kz ? 22 : 24; ctx.shadowColor = col; ctx.shadowBlur = 40; ctx.globalAlpha = a * .8; ctx.stroke(); ctx.restore();
+    path(); ctx.shadowColor = col; ctx.shadowBlur = 26; ctx.strokeStyle = col; ctx.lineWidth = 6; ctx.stroke(); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.strokeStyle = kz ? '#B8FFD4' : '#fff'; ctx.lineWidth = 2.6; ctx.stroke(); }
   ctx.restore();
 }
 // ---------------------------------------------------------------- rivers
@@ -277,15 +281,13 @@ cue(tCTA + 1.4, 'rise'); cue(END - 1.9, 'end');
 const done = (k, T) => T > DRAW[k]?.[1];
 function render(T) {
   setCam(camAt(KEYS, T));
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#607E8C'; ctx.fillRect(0, 0, W, H);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0E3F86'; ctx.fillRect(0, 0, W, H);
   drawTiles();
-  const satA = 1 - ease(seg(T, 3.9, 4.75));
-  drawSat(satA);
-  drawBorders(.5 + .5 * (1 - satA));
+  drawBorders(1);
   // ---------------- opening: Kazakhstan on satellite, its four rivers blink with «?»
   if (T < t10 + 1.2) {
     const a = 1 - ease(seg(T, t10 - .1, t10 + .6));
-    countryFill('KAZ', C.amber, a * ap(T, .15, .6));
+    countryFill('KAZ', '#2BF07A', a * ap(T, .15, .6));
     const tq = [1.0, 1.7, 2.4, 3.1];
     ['irtysh_kz', 'syr', 'ili', 'ural'].forEach((k, i) => {
       const t0 = tq[i], on = Math.max(win(T, t0, t0 + .75, .15, .3), win(T, S('Знаешь'), S('Знаешь') + 1.0, .15, .3));
@@ -357,9 +359,9 @@ function render(T) {
   // ---------------- «А вот и наша!» + #7 Ob–Irtysh
   if (T > tNash - .1 && T < t6 + 1.2) {
     const A = 1 - ap(T, E('Приток') - .05, .5);
-    countryFill('KAZ', C.amber, A * win(T, tNash + .1, WT('Иртыш начинается', 'впадает') + .6, .5, .8) * .9);
+    countryFill('KAZ', '#2BF07A', A * win(T, tNash + .1, WT('Иртыш начинается', 'впадает') + .6, .5, .8) * .9);
     const sc = easeOut(seg(T, tNash, tNash + .3)), na = win(T, tNash, t7 + .2, .2, .35);
-    serif('НАША!', W / 2, 760, 150, { a: na, col: C.amber, scale: .7 + .3 * sc + .03 * Math.sin(T * 20) * (1 - sc), ls: 6 });
+    serif('НАША!', W / 2, 760, 150, { a: na, col: C.amber, scale: .7 + .3 * sc, ls: 6 });
     const u = obU(T);
     // Irtysh line: blue, Kazakhstan part green
     if (u > 0) {
@@ -449,7 +451,7 @@ function render(T) {
   // ---------------- #3 Yangtze
   if (T > DRAW.yangtze[0] - .5 && T < t2 + 1.4) {
     const [a0, a1] = DRAW.yangtze, u = easeIO(seg(T, a0, a1)), A = Math.min(ap(T, a0 - .5, .4), 1 - ap(T, E('И на ней самая') - .05, .5));
-    const tc = WT('Самая длинная река', 'целиком') - .2; countryFill('CHN', C.amber, A * win(T, tc, S('И на ней самая') + .4, .5, .5));
+    const tc = WT('Самая длинная река', 'целиком') - .2; countryFill('CHN', '#FF3B5C', A * win(T, tc, S('И на ней самая') + .4, .5, .5));
     serif('КИТАЙ', ...P(104, 35.5), 64, { a: A * win(T, tc + .1, S('И на ней самая') + .4, .4, .5), ls: 6 });
     pill(...P(103, 33.2), 'целиком в одной стране', { a: A * win(T, WT('Самая длинная река', 'одной') - .2, S('И на ней самая') + .3, .3, .3), size: 34, bga: .6 });
     glowRiver(R.yangtze, u, C.blue, { a: A });
@@ -476,7 +478,7 @@ function render(T) {
     const [a0, a1] = DRAW.nile, u = easeIO(seg(T, a0, a1)), A = Math.min(ap(T, a0 - .5, .4), 1 - ap(T, tCTA + .3, .9));
     const NB = ['TZA', 'UGA', 'RWA', 'BDI', 'COD', 'KEN', 'ETH', 'ERI', 'SSD', 'SDN', 'EGY'];
     const tb = WT('Его бассейн', 'бассейн'), tb1 = E('Его бассейн') + .1;
-    NB.forEach((c, i) => { const t = lerp(tb, tb1, i / (NB.length - 1)); countryFill(c, C.amber, A * ap(T, t, .3) * .9, true); if (T > t) cue(t, 'tick'); });
+    NB.forEach((c, i) => { const t = lerp(tb, tb1, i / (NB.length - 1)); countryFill(c, PAL[i % PAL.length], A * ap(T, t, .3) * .9, true); if (T > t) cue(t, 'tick'); });
     const n = NB.filter((c, i) => T > lerp(tb, tb1, i / (NB.length - 1))).length;
     if (n > 0) pill(800, 560, `${n} ${n === 1 ? 'страна' : n < 5 ? 'страны' : 'стран'}`, { a: A * ap(T, tb, .3), size: 50 });
     glowRiver(R.nile, u, C.blue, { a: A });
