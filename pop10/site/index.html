@@ -39,7 +39,7 @@ function hermite(ts, vs, T) {
 }
 const hex = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 const rgba = (h, a) => { const c = hex(h); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
-const C = { yel: '#FEB300', teal: '#3FC1B5', kz: '#22B573', navy: '#130B54', cream: '#F5EEDF', ink: '#1C2340', grey: '#8C93A3', red: '#E8502F' };
+const C = { yel: '#FEB300', teal: '#3FC1B5', kz: '#2BF07A', navy: '#130B54', cream: '#F5EEDF', ink: '#1C2340', grey: '#8C93A3', red: '#E8502F' };
 // ------------------------------------------------ timing
 const SEGS = VO.segs;
 const norm = s => s.toLowerCase().replace(/[«»"—,.:!?]/g, '').replace(/ё/g, 'е');
@@ -62,9 +62,9 @@ function camAt(T) {
 }
 // ------------------------------------------------ map tiles
 const TILE = new Map();
-function tileImg(k, x, y) { const id = `${k}/${x}_${y}`; if (!TILE.has(id)) TILE.set(id, loadImg(`map/L${k}/${x}_${y}.jpg`)); return TILE.get(id); }
+function tileImg(k, x, y) { const id = `${k}/${x}_${y}`; if (!TILE.has(id)) TILE.set(id, loadImg(`map4/L${k}/${x}_${y}.jpg`)); return TILE.get(id); }
 async function drawMap() {
-  ctx.fillStyle = '#A9D9EA'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#0E3F86'; ctx.fillRect(0, 0, W, H);
   const k = clamp(Math.ceil(CAM.z + .15), 2, 6), n = Math.pow(2, k - 1), tw = WPX / n;
   const x0 = CAM.x - (W / 2) / WPX, x1 = CAM.x + (W / 2) / WPX, y0 = CAM.y - (H * CAM.sy) / WPX, y1 = CAM.y + (H * (1 - CAM.sy)) / WPX;
   const jobs = [];
@@ -94,12 +94,13 @@ function borders(a = 1) {
 }
 const FC = mk(), fcx = FC.getContext('2d');
 function fillC(a3, col, a = 1, o = {}) {        // filled country with glowing outline
-  if (a <= .004) return; const rings = SH[a3].r;
-  ctx.save(); ctx.globalAlpha = a; ctx.lineJoin = 'round';
-  path(ctx, rings, o.wrap || 0); ctx.fillStyle = rgba(col, o.fill ?? .55); ctx.fill('evenodd');
-  ctx.shadowColor = rgba(col, .9); ctx.shadowBlur = o.glow ?? 22; ctx.strokeStyle = rgba('#FFFFFF', .95); ctx.lineWidth = o.lw ?? 3.2; ctx.stroke();
-  ctx.shadowBlur = 0; ctx.strokeStyle = col; ctx.lineWidth = (o.lw ?? 3.2) * .55; ctx.stroke();
-  ctx.restore();
+  if (a <= .004) return; const rings = SH[a3].r, g = o.glow ?? 1;
+  fcx.setTransform(1, 0, 0, 1, 0, 0); fcx.clearRect(0, 0, W, H); fcx.save(); fcx.lineJoin = 'round';
+  path(fcx, rings, o.wrap || 0); fcx.fillStyle = rgba(col, o.fill ?? .5); fcx.fill('evenodd');
+  if (g > 0) { fcx.save(); fcx.clip('evenodd'); fcx.shadowColor = col; fcx.shadowBlur = 40 * g; fcx.strokeStyle = rgba(col, .85); fcx.lineWidth = 26 * g; fcx.stroke(); fcx.restore(); }
+  fcx.shadowColor = col; fcx.shadowBlur = 26 * Math.max(g, .4); fcx.strokeStyle = col; fcx.lineWidth = 6 * Math.max(g, .5); fcx.stroke(); if (g > .5) fcx.stroke();
+  fcx.shadowBlur = 0; fcx.strokeStyle = 'rgba(255,255,255,.92)'; fcx.lineWidth = 2.4; fcx.stroke(); fcx.restore();
+  ctx.save(); ctx.globalAlpha = a; ctx.drawImage(FC, 0, 0); ctx.restore();
 }
 // ------------------------------------------------ text kit
 function font(c, size, weight = 700, fam = 'IN') { c.font = `${weight} ${size}px ${fam}`; }
@@ -207,16 +208,16 @@ function subtitles(T) {
 }
 // ------------------------------------------------ data
 const LIST = [
-  { a: 'ETH', n: 10, name: 'Эфиопия', pop: 139, ll: [39.3, 8.6], seg: 2 },
-  { a: 'RUS', n: 9, name: 'Россия', pop: 143, ll: [96, 61.5], seg: 6 },
-  { a: 'BGD', n: 8, name: 'Бангладеш', pop: 178, ll: [90.2, 23.9], seg: 8 },
-  { a: 'BRA', n: 7, name: 'Бразилия', pop: 214, ll: [-50, -11], seg: 13 },
-  { a: 'NGA', n: 6, name: 'Нигерия', pop: 242, ll: [8, 9.6], seg: 15 },
-  { a: 'PAK', n: 5, name: 'Пакистан', pop: 259, ll: [69.6, 29.6], seg: 17 },
-  { a: 'IDN', n: 4, name: 'Индонезия', pop: 288, ll: [110.3, -7.3], seg: 19 },
-  { a: 'USA', n: 3, name: 'США', pop: 349, ll: [-99, 38.5], seg: 22 },
-  { a: 'CHN', n: 2, name: 'Китай', pop: 1412, ll: [104, 33], seg: 26 },
-  { a: 'IND', n: 1, name: 'Индия', pop: 1476, ll: [78.6, 21.5], seg: 29 },
+  { a: 'ETH', col: '#FF3B5C', n: 10, name: 'Эфиопия', pop: 139, ll: [39.3, 8.6], seg: 2 },
+  { a: 'RUS', col: '#FF8A2B', n: 9, name: 'Россия', pop: 143, ll: [96, 61.5], seg: 6 },
+  { a: 'BGD', col: '#4FD8FF', n: 8, name: 'Бангладеш', pop: 178, ll: [90.2, 23.9], seg: 8 },
+  { a: 'BRA', col: '#B6F03C', n: 7, name: 'Бразилия', pop: 214, ll: [-50, -11], seg: 13 },
+  { a: 'NGA', col: '#3D9BFF', n: 6, name: 'Нигерия', pop: 242, ll: [8, 9.6], seg: 15 },
+  { a: 'PAK', col: '#A86BFF', n: 5, name: 'Пакистан', pop: 259, ll: [69.6, 29.6], seg: 17 },
+  { a: 'IDN', col: '#C77DFF', n: 4, name: 'Индонезия', pop: 288, ll: [110.3, -7.3], seg: 19 },
+  { a: 'USA', col: '#FFC12B', n: 3, name: 'США', pop: 349, ll: [-99, 38.5], seg: 22 },
+  { a: 'CHN', col: '#19E3D0', n: 2, name: 'Китай', pop: 1412, ll: [104, 33], seg: 26 },
+  { a: 'IND', col: '#FF4FD8', n: 1, name: 'Индия', pop: 1476, ll: [78.6, 21.5], seg: 29 },
 ];
 LIST.forEach((c, i) => { c.t = S(c.seg); c.tEnd = i < 9 ? S(LIST[i + 1].seg) : T_CTA; c.dots = Math.round(c.pop / 2.5); });
 LIST[0].tEnd = S(5) + .3; LIST[7].tEnd = S(24) + .3; LIST[9].tEnd = S(32) + .1;
@@ -253,9 +254,9 @@ function header(T, c) {      // big «#10» header + name
   title3d('#', 0, 0, 120, C.yel, { align: 'left' }); title3d(String(c.n), hw, 0, 120, '#F3EBDD', { align: 'left' }); ctx.restore();
 }
 function shownFill(T) {      // countries already shown stay teal
-  for (const c of LIST) { const on = ap(T, c.tEnd - .1, .6); if (on > 0 && T > c.tEnd - .1) fillC(c.a, C.teal, on, { fill: .42, glow: 8, lw: 2.2 }); }
+  for (const c of LIST) { const on = ap(T, c.tEnd - .1, .6); if (on > 0 && T > c.tEnd - .1) fillC(c.a, c.col, on, { fill: .24, glow: .25 }); }
 }
-function curFill(T, c) { const a = win(T, c.t - .15, c.tEnd + .25, .45, .4); fillC(c.a, C.yel, a * (.85 + .15 * Math.sin(T * 5)), { fill: .5 }); }
+function curFill(T, c) { const a = win(T, c.t - .15, c.tEnd + .25, .45, .4); fillC(c.a, c.col, a, { fill: .48 + .06 * Math.sin(T * 4), glow: 1 }); }
 function stack(T, c, o = {}) {        // pin + column + counter + name pill for a country
   const a = win(T, c.t, c.tEnd + (o.keep || 0), .3, .35); if (a <= 0) return;
   const p = P(c.ll[0], c.ll[1]), bx = p[0] + (o.dx ?? 70), by = p[1] - (o.dy ?? 4);
@@ -292,7 +293,7 @@ window.render = async function (T) {
   // ---- intro: India & China pulse with «?»
   { const a = win(T, 0, t.eth - .2, .01, .45);
     if (a > 0) { for (const [a3, ll, ph] of [['IND', [78.6, 22], 0], ['CHN', [103, 34], .5]]) {
-        const pu = .5 + .5 * Math.sin(T * 4.2 + ph * 3); fillC(a3, C.yel, a * (.55 + .4 * pu), { fill: .35 + .2 * pu });
+        const pu = .5 + .5 * Math.sin(T * 4.2 + ph * 3); fillC(a3, a3 === 'IND' ? '#FF4FD8' : '#19E3D0', a * (.6 + .4 * pu), { fill: .3 + .2 * pu, glow: .6 + .4 * pu });
         const p = P(ll[0], ll[1]); const r = rng(a3 === 'IND' ? 3 : 5);
         for (let i = 0; i < 40; i++) { const dx = (r() - .5) * (a3 === 'IND' ? 200 : 300), dy = (r() - .5) * (a3 === 'IND' ? 220 : 200), ph2 = r();
           const k = .5 + .5 * Math.sin(T * 3 + ph2 * 6.28); ctx.save(); ctx.globalAlpha = a * (.4 + .6 * k); const s = figSprite(C.yel); ctx.drawImage(s, p[0] + dx - 6, p[1] + dy - 9, 12, 17); ctx.restore(); }
@@ -307,7 +308,7 @@ window.render = async function (T) {
       ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 8; ctx.beginPath(); ctx.ellipse(p[0], p[1], 300 * easeOut(a), 250 * easeOut(a), -.2, 0, 7); ctx.stroke(); ctx.restore();
       pill(p[0] - 150, p[1] + 290, 'нет моря', a, { size: 36, w: 700 }); } }
   // Kazakhstan flash (largest landlocked)
-  { const a = win(T, t.kz1 + .35, t.rus + .3, .35, .45); if (a > 0) { fillC('KAZ', C.kz, a, { fill: .55 }); const p = P(KZ.ll[0], KZ.ll[1]);
+  { const a = win(T, t.kz1 + .35, t.rus + .3, .35, .45); if (a > 0) { fillC('KAZ', C.kz, a, { fill: .5 }); const p = P(KZ.ll[0], KZ.ll[1]);
       pin('KAZ', KZ.ll, a); pill(W / 2, p[1] + 150, '№1 по площади без выхода к океану', a, { size: 34, w: 700, flag: 'KAZ' }); } }
   // Russia
   { const c = BY.RUS; const a = win(T, t.rusSparse - .2, c.tEnd + .2, .5, .4);
@@ -322,7 +323,7 @@ window.render = async function (T) {
     stack(T, c, { dx: 90, grow: 1.3 });
     const a9 = win(T, t.bgd9 + .5, c.tEnd + .1, .4, .3); if (a9 > 0) { ctx.save(); ctx.globalAlpha = a9; title3d('×9', p[0] + 260, p[1] - 70, 96, '#FFE08A'); ctx.restore(); } }
   // Japan out of the top-10
-  { const a = win(T, t.jpn + .1, t.bra + .1, .35, .35); if (a > 0) { fillC('JPN', '#9AA3B2', a * (1 - .6 * ease(seg(T, t.jpn12 + .6, t.bra))), { fill: .55, glow: 10 });
+  { const a = win(T, t.jpn + .1, t.bra + .1, .35, .35); if (a > 0) { fillC('JPN', '#B9C0CC', a * (1 - .6 * ease(seg(T, t.jpn12 + .6, t.bra))), { fill: .5, glow: .5 });
       ctx.save(); ctx.globalAlpha = a; const k = .7 + .3 * easeBack(seg(T, t.jpn12 - .2, t.jpn12 + .25)); ctx.translate(W / 2, 560); ctx.scale(k, k);
       title3d('ЯПОНИЯ — №12', 0, 0, 92, C.cream); ctx.restore(); pin('JPN', [139.5, 36.5], a);
       pill(W / 2, 680, 'вылетела из десятки', a * ap(T, t.jpn + .5, .35), { size: 34, w: 600 }); } }
@@ -357,7 +358,7 @@ window.render = async function (T) {
   { const a = win(T, t.ind23, t.kz2 + .3, .35, .4); if (a > 0) { const top = pi[1] - 6 - Math.ceil(BY.IND.dots / COLS) * PY; pill(gx.ind - 160, top + 60, 'обогнала в 2023', a, { size: 34, w: 800, bg: 'rgba(254,179,0,.95)' }); } }
   // Kazakhstan finale: 20.5 M, 72 Kazakhstans fit into India
   { const a = win(T, t.kz2 - .1, T_CTA + .3, .45, .45);
-    if (a > 0) { fillC('KAZ', C.kz, a, { fill: .55 }); const p = P(KZ.ll[0], KZ.ll[1]); pin('KAZ', KZ.ll, a);
+    if (a > 0) { fillC('KAZ', C.kz, a, { fill: .5 }); const p = P(KZ.ll[0], KZ.ll[1]); pin('KAZ', KZ.ll, a);
       const u = ap(T, t.kz2 + .3, .8); ctx.save(); ctx.globalAlpha = a; const top = column(p[0] + 150, p[1] + 10, KZ.dots, C.kz, u, { sc: 2, cols: 4 }); counter(p[0] + 150, top - 52, 20.5, u, u, { size: 66 }); ctx.restore();
       const n = 72, q = P(BY.IND.ll[0], BY.IND.ll[1]), t0 = t.kz72 - .1, dur = 2.6; let landed = 0;
       for (let i = 0; i < n; i++) { const ti = t0 + i / n * dur, k = easeIO(seg(T, ti, ti + .55)); if (T < ti) break; if (k >= 1) landed++;
