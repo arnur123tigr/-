@@ -23,6 +23,7 @@ const loadImg = src => new Promise(res => { const im = new Image(); im.onload = 
 const STYLE = +(Q.get('style') || EPM.style || 1);    // 1 beige · 2 light satellite · 3 dark satellite · 4 political · 5 grey relief
 const STY_IMG = { 1: ['base_ref.jpg', 'base0_ref.jpg'], 2: ['img/sty/satL48.jpg', 'img/sty/satL8.jpg'], 3: ['img/sty/satD48.jpg', 'img/sty/satD8.jpg'], 4: ['base.jpg', 'base0.jpg'], 5: ['img/sty/rel.jpg', 'img/sty/rel0.jpg'], 6: ['img/sty/geo48.jpg', 'img/sty/geo8.jpg'] }[STYLE];
 const [SATB, SATB0] = await Promise.all([loadImg('img/sty/satL48.jpg'), loadImg('img/sty/satL8.jpg')]);
+const HI = await Promise.all((await fetch('img/hi/index.json').then(r => r.json()).catch(() => [])).map(async ([f, l0, l1, ppd]) => [await loadImg(f), l0, l1, ppd]));
 const [PAPER, BASE, BASE0, LOGO0, LOGOW, ...CLOUD_SPR] = await Promise.all([loadImg('img/paper.jpg'), loadImg(STY_IMG[0]), loadImg(STY_IMG[1]), loadImg('brand/logo_navy_transparent.png'), loadImg('brand/logo_white_transparent.png'), ...[0, 1, 2, 3, 4, 5].map(i => loadImg(`img/cloud${i}.png`))]);
 for (const f of ['700 40px SR', '500 40px IN', '600 40px IN', '700 40px IN', '800 40px IN', '700 40px IT', '800 40px IT', '900 40px IT'])
   await document.fonts.load(f, 'АБВабв123ӘҒҚҢӨҰҮІәғқңөұүі→«»—·');
@@ -36,7 +37,7 @@ const ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 const easeOut = t => 1 - Math.pow(1 - clamp(t), 3);
 const easeIn = t => Math.pow(clamp(t), 3);
 const easeIO = t => { t = clamp(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
-const easeBack = t => { t = clamp(t); const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+const easeBack = t => { t = clamp(t); const c = .9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 const ap = (T, t0, d = .35) => easeOut(seg(T, t0, t0 + d));
 const win2 = (T, a, b, fi = .35, fo = .35) => Math.min(ap(T, a, fi), 1 - ease(seg(T, b - fo, b)));
 const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -136,7 +137,7 @@ function drawMap(T) {
   ctx.save(); pathRings(ctx, SH.land); ctx.clip('evenodd');
   ctx.fillStyle = C.land; ctx.fillRect(0, 0, W, H);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-  for (const [im, L0, L1, ppd] of [[BASE0, -10, 78, 8], [BASE, 18, 66, 48]]) {
+  for (const [im, L0, L1, ppd] of [[BASE0, -10, 78, 8], [BASE, 18, 66, 48], ...(CAM.z > 70 ? HI : [])]) { if (!im) continue;
     const kx = COSL * CAM.z / ppd, ky = CAM.z / ppd, bx = (L0 - CAM.lon) * COSL * CAM.z, by = -(L1 - CAM.lat) * CAM.z;
     ctx.setTransform(cr * kx, sr * kx, -sr * ky, cr * ky, cr * bx - sr * by + W / 2, sr * bx + cr * by + H * (CAM.cy ?? .43));
     ctx.drawImage(im, 0, 0);
@@ -342,20 +343,13 @@ for (const s of SEGS) {
   push();
 }
 for (let i = 0; i < CHUNKS.length; i++) CHUNKS[i].end = Math.min(CHUNKS[i].e + .35, CHUNKS[i + 1] ? CHUNKS[i + 1].s : 1e9);
-function subtitles(T) {
+function subtitles(T) {   // Arunur 08.12: thin, clean white captions like the references; whole phrase at once, no plate
   const ch = CHUNKS.find(c => T >= c.s - .02 && T < c.end); if (!ch) return;
-  const sz = 56, y = H * .735, cx = W / 2 - 20; font(ctx, sz, 700, 'IN');
-  const ws = ch.w.map(w => ctx.measureText(w.w.replace(/[«»"]/g, '')).width), sp = sz * .26, tot = ws.reduce((a, b) => a + b, 0) + sp * (ws.length - 1);
-  const sc = Math.min(1, 860 / tot), a = ap(T, ch.s - .02, .12) * (1 - ease(seg(T, ch.end - .1, ch.end)));
-  ctx.save(); ctx.globalAlpha = a; ctx.translate(cx, y); ctx.scale(sc, sc);
-  let x = -tot / 2; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  ch.w.forEach((w, i) => {
-    const u = seg(T, w.s - .04, w.s + .1); const t = w.w.replace(/[«»"]/g, '');
-    if (u > 0) { ctx.save(); ctx.translate(x + ws[i] / 2, 0); ctx.globalAlpha = a * clamp(u * 1.6); const k = .9 + .1 * easeOut(u); ctx.scale(k, k);
-      ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 3; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(25,18,12,.35)'; ctx.strokeText(t, -ws[i] / 2, 0);
-      ctx.fillStyle = '#FFFFFF'; ctx.fillText(t, -ws[i] / 2, 0); ctx.restore(); }
-    x += ws[i] + sp;
-  });
+  const sz = 46, y = H * .735; font(ctx, sz, 600, 'IN');
+  const t = ch.w.map(w => w.w.replace(/[«»"]/g, '')).join(' '), tw = ctx.measureText(t).width, sc = Math.min(1, 900 / tw);
+  const a = ease(seg(T, ch.s - .06, ch.s + .12)) * (1 - ease(seg(T, ch.end - .12, ch.end)));
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, y); ctx.scale(sc, sc); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 2; ctx.fillStyle = '#FFFFFF'; ctx.fillText(t, 0, 0);
   ctx.restore();
 }
 // ---------------------------------------------------------------- common blocks

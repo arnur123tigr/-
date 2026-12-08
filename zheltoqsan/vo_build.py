@@ -14,10 +14,13 @@ r = subprocess.run(['ffmpeg','-i','/tmp/zh_take.wav','-af','silencedetect=noise=
 ss = [float(x) for x in re.findall(r'silence_start: ([\d.]+)', r)]; se = [float(x) for x in re.findall(r'silence_end: ([\d.]+)', r)]
 sil = [(a, b) for a, b in zip(ss, se) if b - a > KEEP]
 TD = len(A) / SR
+# Arunur 08.12: no intro — the video starts with the essence. Drop the first SKIP sentences (hook question + «Жоқ.»).
+SKIP = 2; CUT = WS[sum(map(len, tok[:SKIP]))][0] - .06
+sil = [(a, b) for a, b in sil if b > CUT]
 # keep-intervals of the source and their place in the output
-keep = []; p = 0.0
+keep = []; p = CUT
 for a, b in sil:
-    if a <= 0.02: p = max(0, b - .05); continue
+    if a <= CUT + .02: p = max(CUT, b - .05); continue
     keep.append((p, a + KEEP / 2)); p = b - KEEP / 2
 keep.append((p, TD))
 out = [np.zeros(int(LEAD * SR), np.float32)]; MAP = []; t = LEAD
@@ -38,7 +41,8 @@ for i, (s, tk) in enumerate(zip(sents, tok)):
     for w in s.split():
         if re.search(r'\w', w): x = ws[j]; words.append({'w': w, 's': round(tm(x[0]), 3), 'e': round(tm(x[1]), 3)}); j += 1
         elif words: words[-1]['w'] += ' ' + w
-    segs.append({'i': i, 'text': s, 's': words[0]['s'], 'e': words[-1]['e'], 'words': words})
+    if i < SKIP: continue
+    segs.append({'i': i - SKIP, 'text': s, 's': words[0]['s'], 'e': words[-1]['e'], 'words': words})
 dur = round(segs[-1]['e'] + 2.8, 3)
 json.dump({'segs': segs, 'title': 1, 'dur': dur}, open('vo/kk.json', 'w'), ensure_ascii=False, indent=0)
 print(len(segs), 'sentences; voice', round(t, 2), 's (take', round(TD, 2), '); video', dur)

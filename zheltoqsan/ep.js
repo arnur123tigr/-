@@ -17,13 +17,13 @@ export default {
       ['Шамалған', [76.62, 43.37]], ['Сарыөзек', [77.93, 44.36]], ['Қарағанды', [73.1, 49.8]], ['Жезқазған', [67.71, 47.8]],
       ['Арқалық', [66.91, 50.25]], ['Көкшетау', [69.39, 53.28]], ['Павлодар', [76.95, 52.29]], ['Алға', [57.33, 49.9]]];
     const ALM = PT[0][1], MOS = [37.62, 55.75], SEM = [80.25, 50.41];
-    const s1 = S('Бәріміз'), SATF = T => 1 - easeIO(seg(T, s1 - .15, s1 + .9));
+    const s1 = S('Бәріміз'), tQ = WT('Бәріміз', 'қырық'), SATF = T => 1 - easeIO(seg(T, tQ - .3, tQ + 1.1));
     this.sat = SATF;
     const _s1 = 0, sWave = S('Бірақ сол'), sWhy = S('Себебі он'), sNext = S('Ертеңіне'), sWant = S('Олардың'), sTol = S('Толқын'),
       sSouth = S('Оңтүстікте'), sZhet = S('Жетісуда'), sMar = S('Мұнда'), sQ = S('«Қазақ жастары'), sAul = S('Алматының'), sCen = S('Орталықта'), sNorth = S('Солтүстікте'),
       sWest = S('Тіпті'), sRes = S('Нәтижесінде'), sLess = S('Бірақ бұл'), sPav = S('Павлодарда'), sWhy2 = S('Себебі — «саяси'), sAll = S('Сондықтан'),
       sDeath = S('Ал өлім'), sKai = S('Біреуін'), sKai2 = S('Ол мың'), sMyr = S('Ал екіншісі'), sMyr2 = S('Ол үш'), sMem = S('Еліміздің'), sCta = G.T_CTA, END = G.END;
-    const tNo = S('Жоқ');
+    const tNo = -100;   // the hook question was cut (Arunur 08.12)
     const TL = [WT('Бәріміз', 'Алматыда'), WT('Оңтүстікте', 'Жамбыл'), WT('Оңтүстікте', 'Шымкент'), WT('Жетісуда', 'Талдықорған'), WT('Алматының', 'Шамалған'), WT('Алматының', 'Сарыөзек'),
       WT('Орталықта', 'Қарағанды'), WT('Орталықта', 'Жезқазған'), WT('Орталықта', 'Арқалық'), WT('Солтүстікте', 'Көкшетау'), WT('Солтүстікте', 'Павлодар'), WT('Тіпті', 'Алға')];
     const t10 = WT('Бірақ сол', 'оннан'), tTitle = WT('Бірақ сол', 'жастары'), tPlen = WT('Себебі он', 'Мәскеу'), t2500 = WT('Нәтижесінде', 'екі'), tKolbin = WT('Павлодарда', 'Колбин'),
@@ -31,7 +31,7 @@ export default {
     // ------------------------------------------------------------ camera
     const WIDE = { lon: 67.4, lat: 48.6, z: 36, cy: .4 };
     const K = [
-      [0, { lon: 70, lat: 45, z: 27 }], [3.2, WIDE], [s1 - .1, WIDE], [TL[0] + .2, { lon: 76.945, lat: 43.25, z: 300 }], [sWave, { lon: 76.945, lat: 43.25, z: 330 }],
+      [0, { lon: 70, lat: 45, z: 27 }], [tQ - .1, WIDE], [TL[0] + .9, { lon: 76.945, lat: 43.25, z: 300 }], [sWave, { lon: 76.945, lat: 43.25, z: 330 }],
       [sWave + 1.5, WIDE], [sWhy - .2, { ...WIDE, z: 38 }], [sWhy + 1.4, { lon: 57, lat: 50.5, z: 17 }], [sNext - .5, { lon: 58.5, lat: 50, z: 18 }],
       [sNext + .9, { lon: 76.945, lat: 43.25, z: 290 }], [sWant + .2, { lon: 76.945, lat: 43.25, z: 250 }], [sTol + .2, { lon: 76.945, lat: 43.6, z: 90 }],
       [TL[1] + .1, { lon: 71.2, lat: 42.7, z: 150 }], [TL[2] + .2, { lon: 69.9, lat: 42.4, z: 160 }], [TL[3] + .2, { lon: 78.3, lat: 44.85, z: 150 }],
@@ -81,7 +81,7 @@ export default {
       ctx.restore();
     }
     // a group of stickmen around a map point. members: {dx, dy (px at zRef), h, t0, from (dx,dy start: run in), pose, col, girl}
-    const popK = (t, t0) => t < t0 ? 0 : easeBack(seg(t, t0, t0 + .28));
+    const popK = (t, t0) => t < t0 ? 0 : easeBack(seg(t, t0, t0 + .5));
     function group(ll, M, zRef, t, a, o = {}) {
       if (a <= .01) return; const p = P(ll[0], ll[1]); const s = clamp(Math.pow(camZ() / zRef, .72), .14, 1.7), hs = clamp(Math.pow(camZ() / zRef, .5), .3, 1.5);
       if (p[0] < -300 || p[0] > W + 300 || p[1] < -300 || p[1] > H + 300) return;
@@ -181,7 +181,7 @@ export default {
     }
     const PH = [
       // the square, 17 December (on «Алматыда жастар алаңға шықты»)
-      ['crowd_02', 5.0, sWave + .1, .40, .50, 560, 320, -4, {}], ['crowd_03', 6.2, sWave + .1, .62, .57, 440, 320, 5, {}],
+      ['crowd_02', TL[0] + .2, sWave + .8, .38, .56, 520, 290, -4, {}], ['crowd_03', TL[0] + .8, sWave + .8, .63, .615, 410, 290, 5, {}],
       // the newspaper of 17.12.1986 — Kolbin
       ['doc_newspaper', tPlen + .4, sNext - .05, .72, .57, 330, 363, 5, { cap: '17.12.1986', fy: 0 }],
       // the square: megaphone, placard
@@ -201,7 +201,7 @@ export default {
     const ev = [];
     PH.forEach(q => ev.push({ t: q[1], k: 'paper', g: .7 }));
     TL.forEach((t, i) => ev.push({ t, k: 'tuk', g: i === 11 ? 1 : .8 }));
-    ev.push({ t: 0.05, k: 'swell' }, { t: tNo, k: 'impact' }, { t: tNo - .02, k: 'flick' });
+    ev.push({ t: 0.05, k: 'swell' });
     [s1 - .25, sWave - .2, sWhy - .25, sNext - .2, sTol - .25, sMar - .1, sAul - .2, sCen - .3, sNorth - .3, sWest - .15, sRes - .25, sPav - .2, sAll - .25, sDeath - .25, tSem - .2, sMyr - .2, sMem - .1].forEach(t => ev.push({ t, k: 'whoosh' }));
     ev.push({ t: TL[0] - .3, k: 'crowd', d: sWave - TL[0] + .6, g: .9 }, { t: sNext + .2, k: 'cheer', d: sTol - sNext + .3, g: .8 }, { t: sMar + .6, k: 'crowd', d: sAul - sMar, g: .7 }, { t: sQ + .3, k: 'oh', g: .6 });
     ev.push({ t: t10, k: 'ding' }, { t: tTitle, k: 'riser' }, { t: tPlen, k: 'hit' }, { t: t2500, k: 'ding' }, { t: tKolbin, k: 'paper' }, { t: tKolbin + .4, k: 'paper' }, { t: tExp, k: 'click' });
@@ -210,7 +210,11 @@ export default {
     // ------------------------------------------------------------ draw
     return {
       punches, ev, pops: [], booms: [],
-      cam: t => camTrack(K, t, punches),
+      cam: t => {   // Arunur 08.12: smooth moves — gaussian average of the key track over ±0.7 s, no zoom punches
+        let w = 0, lon = 0, lat = 0, lz = 0, cy = 0;
+        for (let k = -7; k <= 7; k++) { const d = k * .1, g = Math.exp(-(d * d) / (2 * .3 * .3)), c = camTrack(K, clamp(t + d, 0, END)); w += g; lon += g * c.lon; lat += g * c.lat; lz += g * Math.log(c.z); cy += g * (c.cy ?? .43); }
+        const c0 = camTrack(K, t); return { ...c0, lon: lon / w, lat: lat / w, z: Math.exp(lz / w), cy: cy / w, rot: 0 };
+      },
       draw(t) {
         const z = camZ();
         kazFill(t);
@@ -291,7 +295,7 @@ export default {
       over(t) {
         photos(t);
         // hook title: «ТЕК АЛМАТЫДА БОЛДЫ МА?» — on «Жоқ» the ? turns into a red cross
-        const hA = win2(t, .9, s1 + .5, .35, .35);
+        const hA = 0;
         if (hA > 0) {
           const y = H * .25, sh = t > tNo && t < tNo + .35 ? Math.sin(t * 90) * 10 * (1 - seg(t, tNo, tNo + .35)) : 0;
           ctx.save(); ctx.globalAlpha = hA; const k = .8 + .2 * easeBack(hA); ctx.translate(W / 2 + sh, y); ctx.scale(k, k);
