@@ -1,0 +1,518 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Топ-10 самых длинных рек</title>
+<style>
+@font-face{font-family:IN;src:url(fonts/Inter.ttf);font-weight:100 900}
+@font-face{font-family:SR;src:url(fonts/PTSerif-Bold.ttf);font-weight:700}
+html,body{margin:0;background:#000}
+canvas{display:block;width:540px;height:960px}
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script type="module">
+// JAS «Топ-10 самых длинных рек» — Web Mercator paper map (tiles/), light satellite opening, rivers drawn source -> mouth.
+// render(T) is deterministic (T = video seconds). Timing: vo/ru.json (vo_build.py). Events for the sound: window.CUES.
+const W = 1080, H = 1920;
+const [VO, SH, RV, TIX] = await Promise.all(['vo/ru.json', 'shapes.json', 'rivers.json', 'tiles/index.json'].map(f => fetch(f).then(r => r.json())));
+const loadImg = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+const TILES = {};
+await Promise.all(Object.entries(TIX).flatMap(([z, l]) => l.map(async ([x, y]) => { TILES[`${z}/${x}/${y}`] = await loadImg(`tiles/${z}/${x}_${y}.jpg`); })));
+const [SAT, SAT0, LOGOW] = await Promise.all([loadImg('img/satL48.jpg'), loadImg('img/satL8.jpg'), loadImg('brand/logo_white_transparent.png')]);
+for (const f of ['700 40px SR', '500 40px IN', '600 40px IN', '700 40px IN', '800 40px IN'])
+  await document.fonts.load(f, 'АБВабвЁё123#?«»—·↑ӨөҚқ');
+const out = document.getElementById('c'), ctx = out.getContext('2d');
+const mk = (w = W, h = H) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+// ---------------------------------------------------------------- helpers
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
+const easeOut = t => 1 - Math.pow(1 - clamp(t), 3);
+const easeIO = t => { t = clamp(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+const ap = (T, t0, d = .4) => easeOut(seg(T, t0, t0 + d));
+const win = (T, a, b, fi = .4, fo = .4) => Math.min(ap(T, a, fi), 1 - ease(seg(T, b - fo, b)));
+const hex = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const rgba = (h, a) => { const c = hex(h); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
+const C = { cream: '#F3EBDD', amber: '#FEB300', navy: '#130B54', blue: '#4FB8FF', core: '#EAF7FF', teal: '#4FD1C5', green: '#3BD16F', yellow: '#F2A21E', red: '#E8502F' };
+function scaled(img, w) {
+  let c = img, cw = img.width, ch = img.height; const h = Math.round(w * ch / cw);
+  const draw = (nw, nh) => { const n = mk(nw, nh), x = n.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, nw, nh); c = n; cw = nw; ch = nh; };
+  while (cw / 2 >= w) draw(Math.round(cw / 2), Math.round(ch / 2));
+  if (cw !== w) draw(w, h); return c;
+}
+const LOGO = scaled(LOGOW, 210), LOGO_BIG = scaled(LOGOW, 430);
+// ---------------------------------------------------------------- timing
+const SEGS = VO.segs, END = VO.dur;
+const norm = s => s.toLowerCase().replace(/[«»"—,.:!?]/g, '').replace(/ё/g, 'е').trim();
+const SI = q => { q = norm(q); const i = SEGS.findIndex(s => norm(s.text).startsWith(q)); if (i < 0) throw new Error('cue ' + q); return i; };
+const S = q => SEGS[SI(q)].s, E = q => SEGS[SI(q)].e;
+function WT(q, w, k = 0) { const s = SEGS[SI(q)], n = norm(w); const xs = s.words.filter(o => norm(o.w).startsWith(n)); return (xs[k] || xs[0] || { s: s.s }).s; }
+// ---------------------------------------------------------------- Mercator camera
+const TS = 256;
+const mxw = lon => (lon + 180) / 360;
+const myw = lat => { lat = clamp(lat, -84, 84) * Math.PI / 180; return (1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2; };
+const ilat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI;
+let CAM = { x: .5, y: .5, z: 3, cy: .45 }, WS = TS * 8;
+function setCam(c) { CAM = c; WS = TS * Math.pow(2, c.z); }
+const P = (lon, lat) => [(mxw(lon) - CAM.x) * WS + W / 2, (myw(lat) - CAM.y) * WS + H * CAM.cy];
+// fit a lon/lat box into the free area of the frame (top ~360 px for the header, bottom ~560 px for subtitles)
+function fit(lon0, lat0, lon1, lat1, o = {}) {
+  const bw = o.w ?? 940, bh = o.h ?? 840, x0 = mxw(lon0), x1 = mxw(lon1), y0 = myw(lat1), y1 = myw(lat0);
+  const z = Math.log2(Math.min(bw / ((x1 - x0) * TS), bh / ((y1 - y0) * TS)));
+  const cyPx = o.cy ?? 860;   // where the box centre goes (px)
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z, cy: cyPx / H };
+}
+// camera: keyframes [t, cam]; between keys an eased move whose zoom dips when far (fly-over), otherwise a slow drift
+function camAt(keys, T) {
+  if (T <= keys[0][0]) return keys[0][1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const [t0, a] = keys[i], [t1, b, mv] = keys[i + 1];
+    if (T > t1) continue;
+    const dur = mv ?? .0001, tm = t1 - dur;   // hold/drift until tm, then fly in [tm, t1]
+    if (T < tm) { const u = seg(T, t0, tm); const dz = (a.drift ?? .06) * u; return { x: a.x, y: a.y, z: a.z + dz, cy: a.cy }; }
+    const a2 = { ...a, z: a.z + (a.drift ?? .06) };
+    const u = easeIO(seg(T, tm, t1));
+    const dist = Math.hypot(b.x - a2.x, b.y - a2.y) * Math.pow(2, Math.min(a2.z, b.z)) ;   // in tiles at the lower zoom
+    const dip = Math.max(0, Math.log2(Math.max(1, dist / 2.2)) );   // zoom out when the target is far away
+    const zl = lerp(a2.z, b.z, u) - dip * Math.sin(Math.PI * u) * .9;
+    // positions move in "zoomed-out" space so the pan does not race at the ends
+    const k = easeIO(seg(u, .0, 1));
+    return { x: lerp(a2.x, b.x, k), y: lerp(a2.y, b.y, k), z: zl, cy: lerp(a2.cy, b.cy, u) };
+  }
+  const L = keys[keys.length - 1]; return L[1];
+}
+// ---------------------------------------------------------------- map drawing
+function drawTiles(alpha = 1) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  const want = clamp(Math.ceil(CAM.z - .15), 3, 7);
+  for (let L = 3; L <= want; L++) {
+    const n = Math.pow(2, L), s = WS / n;   // tile size on screen
+    const x0 = Math.floor((CAM.x - W / 2 / WS) * n), x1 = Math.floor((CAM.x + W / 2 / WS) * n);
+    const y0 = Math.max(0, Math.floor((CAM.y - H * CAM.cy / WS) * n)), y1 = Math.min(n - 1, Math.floor((CAM.y + H * (1 - CAM.cy) / WS) * n));
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      const im = TILES[`${L}/${((tx % n) + n) % n}/${ty}`]; if (!im) continue;
+      const sx = (tx / n - CAM.x) * WS + W / 2, sy = (ty / n - CAM.y) * WS + H * CAM.cy;
+      ctx.drawImage(im, Math.floor(sx), Math.floor(sy), Math.ceil(s + 1), Math.ceil(s + 1));
+    }
+  }
+  // fill above/below the mercator world with water colour
+  ctx.restore();
+}
+function drawSat(alpha) {   // satL48: plate carrée lon 18..108, lat 66..20, 48 px/deg; drawn in 1° strips onto Mercator
+  if (alpha <= 0) return; ctx.save(); ctx.globalAlpha = alpha; ctx.imageSmoothingQuality = 'high';
+  for (const [im, L0, L1, ppd] of [[SAT0, -10, 78, 8], [SAT, 18, 66, 48]]) {
+    const rows = Math.round(im.height / ppd), xL = P(L0, 0)[0], xR = P(L0 + im.width / ppd, 0)[0];
+    for (let r = 0; r < rows; r++) { const la = L1 - r, y0 = P(0, la)[1], y1 = P(0, la - 1)[1]; if (y1 < -2 || y0 > H + 2) continue;
+      ctx.drawImage(im, 0, r * ppd, im.width, ppd, xL, y0, xR - xL, y1 - y0 + .6); }
+  }
+  ctx.restore();
+}
+function pathLL(c, pts, close) { c.beginPath(); pts.forEach((q, i) => { const p = P(q[0], q[1]); i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }); if (close) c.closePath(); }
+const CTRY = Object.fromEntries(SH.countries.map(c => [c.a, c.r]));
+function drawBorders(a = 1) {
+  if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; ctx.lineJoin = 'round';
+  const zk = clamp((CAM.z - 2.5) / 3, .6, 1.4);
+  ctx.beginPath(); for (const c of SH.countries) for (const r of c.r) { r.forEach((q, i) => { const p = P(q[0], q[1]); i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); }); }
+  ctx.strokeStyle = 'rgba(70,52,40,.30)'; ctx.setLineDash([7 * zk, 5 * zk]); ctx.lineWidth = 1.7 * zk; ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+}
+function countryFill(code, col, a, glow = true) {
+  if (a <= 0) return; const rs = code === 'KAZ' ? SH.kaz : CTRY[code]; if (!rs) return;
+  ctx.save(); ctx.globalAlpha = a; ctx.beginPath();
+  for (const r of rs) r.forEach((q, i) => { const p = P(q[0], q[1]); i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); });
+  ctx.fillStyle = rgba(col, .26); ctx.fill('evenodd');
+  if (glow) { ctx.lineJoin = 'round'; ctx.strokeStyle = rgba(col, .35); ctx.lineWidth = 14; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3.2; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.stroke(); }
+  ctx.restore();
+}
+// ---------------------------------------------------------------- rivers
+const hv = (a, b) => { const la = (a[1] + b[1]) / 2 * Math.PI / 180; return Math.hypot((a[0] - b[0]) * Math.cos(la), a[1] - b[1]) * 111.2; };
+function prepLine(pts) { const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + hv(pts[i - 1], pts[i])); return { pts, cum, L: cum[cum.length - 1] }; }
+const OB = RV.ob, OBI = OB.reduce((b, q, i) => hv(q, [69.0, 61.05]) < hv(OB[b], [69.0, 61.05]) ? i : b, 0);
+const RIV = {
+  amur: prepLine(RV.amur), congo: prepLine(RV.congo), parana: prepLine(RV.parana), obirtysh: prepLine([...RV.irtysh, ...OB.slice(OBI)]),
+  irtysh: prepLine(RV.irtysh), obup: prepLine(OB.slice(0, OBI + 1)), huang: prepLine(RV.huang), yenisei: prepLine(RV.yenisei),
+  missmiss: prepLine(RV.missmiss), yangtze: prepLine(RV.yangtze), amazon: prepLine(RV.amazon), nile: prepLine(RV.nile) };
+const KZR = Object.fromEntries(['irtysh_kz', 'syr', 'ili', 'ural'].map(k => [k, RV[k]]));
+function inPoly(p, r) { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+const KZ_MASK = RIV.obirtysh.pts.map(q => inPoly(q, SH.kaz[0]));
+// point at fraction u of a line
+function at(R, u) { const d = clamp(u) * R.L; let i = 1; while (i < R.cum.length - 1 && R.cum[i] < d) i++; const k = (d - R.cum[i - 1]) / Math.max(1e-6, R.cum[i] - R.cum[i - 1]); const a = R.pts[i - 1], b = R.pts[i]; return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), i]; }
+function uAt(R, lonlat) { let b = 0; R.pts.forEach((q, i) => { if (hv(q, lonlat) < hv(R.pts[b], lonlat)) b = i; }); return R.cum[b] / R.L; }
+function strokeScreen(pts, w, col) { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); }
+function screenPts(R, u0, u1) {
+  const d0 = u0 * R.L, d1 = u1 * R.L, o = []; let last = null;
+  for (let i = 0; i < R.pts.length; i++) {
+    if (R.cum[i] < d0) continue; if (R.cum[i] > d1) break;
+    const p = P(R.pts[i][0], R.pts[i][1]); if (last && Math.abs(p[0] - last[0]) + Math.abs(p[1] - last[1]) < 1.6) continue; o.push(p); last = p;
+  }
+  const e = at(R, u1); o.push(P(e[0], e[1])); return o;
+}
+// glowing river line from 0 to u (head with a bright spark); col: glow colour
+function glowRiver(R, u, col = C.blue, o = {}) {
+  if (u <= 0) return; const a = o.a ?? 1; const zk = clamp((CAM.z - 3) / 2.5, .75, 1.35);
+  const pts = screenPts(R, o.u0 ?? 0, u);
+  ctx.save(); ctx.globalAlpha = a; ctx.lineJoin = ctx.lineCap = 'round'; ctx.globalCompositeOperation = 'source-over';
+  strokeScreen(pts, 24 * zk, rgba(col, .16)); strokeScreen(pts, 10 * zk, 'rgba(25,35,60,.35)'); strokeScreen(pts, 12 * zk, rgba(col, .30)); strokeScreen(pts, 6 * zk, rgba(col, .9)); strokeScreen(pts, 2.4 * zk, o.core ?? C.core);
+  if (o.head !== false && u < .999) { const p = pts[pts.length - 1]; const g = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], 34 * zk); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(.3, rgba(col, .6)); g.addColorStop(1, rgba(col, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p[0], p[1], 34 * zk, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+function thinRiver(R, a, col = C.teal, o = {}) {   // a river that was already shown: thin turquoise line
+  if (a <= 0) return; const pts = screenPts(R, o.u0 ?? 0, o.u1 ?? 1); ctx.save(); ctx.globalAlpha = a; ctx.lineJoin = ctx.lineCap = 'round';
+  const zk = clamp((CAM.z - 2) / 3, .6, 1.2);
+  strokeScreen(pts, 7 * zk, rgba(col, .25)); strokeScreen(pts, 3 * zk, rgba(col, .95)); ctx.restore();
+}
+function kzRivers(a, col = C.blue) {
+  if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; ctx.lineJoin = ctx.lineCap = 'round';
+  for (const parts of Object.values(KZR)) for (const l of parts) { const pts = l.map(q => P(q[0], q[1])); strokeScreen(pts, 10, rgba(col, .3)); strokeScreen(pts, 4, rgba(col, .9)); strokeScreen(pts, 1.6, C.core); }
+  ctx.restore();
+}
+// ---------------------------------------------------------------- text kit
+function font(size, weight = 700, fam = 'IN') { ctx.font = `${weight} ${size}px ${fam}`; }
+function shadow(a = .45, b = 14, oy = 4) { ctx.shadowColor = `rgba(20,16,10,${a})`; ctx.shadowBlur = b; ctx.shadowOffsetY = oy; }
+function noShadow() { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; }
+function serif(txt, x, y, size, o = {}) {   // cream serif label with soft shadow and slight emboss
+  const a = o.a ?? 1; if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; font(size, 700, 'SR'); ctx.textAlign = o.align ?? 'center'; ctx.textBaseline = 'middle';
+  const sc = o.scale ?? 1; ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); ctx.scale(sc, sc);
+  if (o.ls) ctx.letterSpacing = o.ls + 'px';
+  shadow(.55, size * .25, size * .06); ctx.fillStyle = 'rgba(70,50,30,.9)'; ctx.fillText(txt, 0, size * .045);
+  noShadow(); ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2, size * .07); ctx.strokeStyle = 'rgba(60,42,25,.75)'; ctx.strokeText(txt, 0, 0); ctx.fillStyle = o.col ?? C.cream; ctx.fillText(txt, 0, 0); ctx.restore();
+}
+function pill(x, y, txt, o = {}) {   // light pill: translucent navy, thin amber border, white Inter
+  const a = o.a ?? 1; if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; const size = o.size ?? 46; font(size, o.w ?? 700, 'IN');
+  const tw = ctx.measureText(txt).width, ph = size * 1.55, pw = tw + size * 1.1; const sc = o.scale ?? 1;
+  ctx.translate(x, y); ctx.scale(sc, sc); const x0 = o.align === 'left' ? 0 : -pw / 2;
+  shadow(.3, 16, 5); ctx.beginPath(); ctx.roundRect(x0, -ph / 2, pw, ph, ph / 2); ctx.fillStyle = rgba(o.bg ?? C.navy, o.bga ?? .55); ctx.fill(); noShadow();
+  ctx.lineWidth = 2; ctx.strokeStyle = rgba(o.border ?? C.amber, .8); ctx.stroke();
+  ctx.fillStyle = o.col ?? '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x0 + pw / 2, size * .04); ctx.restore();
+  return pw;
+}
+const fmt = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+function pin(lon, lat, label, a, o = {}) {
+  if (a <= 0) return; const [x, y] = P(lon, lat); ctx.save(); ctx.globalAlpha = a;
+  const r = (o.r ?? 9) * (.6 + .4 * easeOut(a));
+  ctx.beginPath(); ctx.arc(x, y, r + 6, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = o.col ?? '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = o.ring ?? C.navy; ctx.stroke();
+  ctx.restore();
+  if (label) { const dx = o.dx ?? 0, dy = o.dy ?? -40; serif(label, x + dx, y + dy, o.size ?? 38, { a, align: o.align ?? 'center' }); }
+}
+function tag(lon, lat, txt, a, o = {}) {   // small italic-ish Inter tag ("исток" / "устье")
+  if (a <= 0) return; const [x, y] = P(lon, lat); ctx.save(); ctx.globalAlpha = a; font(o.size ?? 30, 600, 'IN'); ctx.textAlign = o.align ?? 'left'; ctx.textBaseline = 'middle';
+  shadow(.7, 8, 2); ctx.fillStyle = '#fff'; ctx.fillText(txt, x + (o.dx ?? 22), y + (o.dy ?? 0)); ctx.restore();
+}
+// rank header: big «#N», river name, km pill (counter)
+function header(T, n, name, km, t0, tName, tc0, tc1, tEnd) {
+  const a = win(T, t0, tEnd, .35, .45); if (a <= 0) return;
+  const pop = easeOut(seg(T, t0, t0 + .35)), x = 70, y = 300;
+  ctx.save(); ctx.globalAlpha = a;
+  font(170, 700, 'SR'); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+  const sc = .85 + .15 * pop; ctx.translate(x, y + 60); ctx.scale(sc, sc);
+  shadow(.55, 26, 8); ctx.fillStyle = 'rgba(60,40,20,.9)'; ctx.fillText('#', 0, 8); const hw = ctx.measureText('#').width; ctx.fillText(String(n), hw + 6, 8); noShadow();
+  ctx.fillStyle = C.amber; ctx.fillText('#', 0, 0); ctx.fillStyle = C.cream; ctx.fillText(String(n), hw + 6, 0);
+  ctx.restore();
+  serif(name, x, y + 128, 84, { a: a * ap(T, tName, .35), align: 'left' });
+  const u = easeOut(seg(T, tc0, tc1)); const ca = a * ap(T, tc0 - .1, .3);
+  pill(x, y + 238, `${fmt(km * u)} км`, { a: ca, align: 'left', size: 50, scale: 1 + .06 * Math.exp(-Math.max(0, T - tc1) * 6) * (T > tc1 ? 1 : 0) });
+}
+// subtitles: the whole sentence, thin white Inter, no plate
+function subtitle(T) {
+  const i = SEGS.findIndex(s => T >= s.s - .12 && T < s.e + .25); if (i < 0) return; const s = SEGS[i];
+  const a = Math.min(ap(T, s.s - .12, .18), 1 - ease(seg(T, s.e + .1, s.e + .25)));
+  let txt = s.text.replace(/^(Десятое место|Девятое|Восьмое|Седьмое|Шестое|Пятое|Четвёртое|Третье|Второе|И первое|Дальше) /, '$1 — ').replace(/бассейн /, 'бассейн — ');
+  font(46, 600, 'IN'); ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const words = txt.split(' '), lines = []; let cur = '';
+  for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > 860 && cur) { lines.push(cur); cur = w; } else cur = t; } lines.push(cur);
+  const y0 = H * .72 - (lines.length - 1) * 30;
+  lines.forEach((l, k) => { shadow(.85, 12, 3); ctx.fillStyle = '#fff'; ctx.fillText(l, W / 2, y0 + k * 60); ctx.shadowBlur = 4; ctx.fillText(l, W / 2, y0 + k * 60); });
+  ctx.restore();
+}
+function damIcon(lon, lat, a, label, o = {}) {
+  if (a <= 0) return; const [x, y] = P(lon, lat); const s = 1 + .25 * Math.exp(-a * 0) * 0; ctx.save(); ctx.globalAlpha = clamp(a); ctx.translate(x, y); ctx.scale(.7 + .3 * easeOut(a), .7 + .3 * easeOut(a));
+  shadow(.4, 14, 4); ctx.beginPath(); ctx.arc(0, 0, 40, 0, 7); ctx.fillStyle = rgba(C.navy, .82); ctx.fill(); noShadow(); ctx.lineWidth = 3; ctx.strokeStyle = C.amber; ctx.stroke();
+  // dam: trapezoid wall + water
+  ctx.fillStyle = '#E9E2D2'; ctx.beginPath(); ctx.moveTo(-22, 16); ctx.lineTo(-14, -16); ctx.lineTo(14, -16); ctx.lineTo(22, 16); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = C.blue; ctx.fillRect(-12, -10, 5, 22); ctx.fillRect(-2, -10, 5, 22); ctx.fillRect(8, -10, 4, 22);
+  ctx.strokeStyle = C.amber; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-6, -24); ctx.lineTo(2, -24 + 0); ctx.lineTo(-3, -18); ctx.lineTo(6, -18); ctx.stroke();
+  ctx.restore(); if (label) serif(label, x + (o.dx ?? 0), y + (o.dy ?? 74), o.size ?? 40, { a: clamp(a) });
+}
+// ---------------------------------------------------------------- scene timing
+const R = RIV;
+const tA = 0, t10 = S('Десятое'), t9 = S('Девятое'), t8 = S('Восьмое'), tNash = S('А вот'), t7 = S('Седьмое'), t6 = S('Шестое'), t5 = S('Пятое'),
+      tLeft = S('Дальше'), t4 = S('Четвёртое'), t3 = S('Третье'), t2 = S('Второе'), t1 = S('И первое'), tCTA = S('Если');
+const FLY = 1.0;   // seconds of a camera flight (ends when the narrator names the next place)
+const CAMS = {
+  kz: fit(46, 40.5, 87.5, 55.5, {}), amur: fit(107, 44.5, 143, 55, {}), congo: fit(11, -13, 33, 5.5, {}), parana: fit(-62, -35.5, -43, -16.5, {}),
+  kz2: fit(46, 40.5, 87.5, 55.5, {}), irt1: fit(74, 46.0, 91, 54.5, { cy: 860, w: 960 }), irt2: fit(66, 47, 90, 62.5, {}), ob: fit(62, 46.5, 92, 73.5, { cy: 975, h: 820 }),
+  huang: fit(94.5, 32, 121, 42.5, {}), yen: fit(80, 47, 112, 73.5, { cy: 860, h: 900 }), world: fit(-125, -30, 150, 72, { cy: 860, w: 1500, h: 1400 }),
+  miss: fit(-114, 28.5, -86, 49.5, {}), yang: fit(90, 24.5, 123, 36, {}), amaz: fit(-78, -17, -48, 3.5, {}), nile: fit(22, -5, 39, 32.5, { cy: 850, h: 900 }),
+  end: fit(-125, -38, 150, 74, { cy: 1000, w: 1500, h: 1500 }) };
+CAMS.kz.drift = .05; CAMS.world.drift = .1; CAMS.end.drift = .12; CAMS.ob.drift = .03; CAMS.irt1.drift = .08;
+const fl = (q, cam, d, lead = .05) => { const t = E(q) - lead + d; return [t, cam, d]; };
+const KEYS = [
+  [0, { ...CAMS.kz, z: CAMS.kz.z - .05 }], fl('Знаешь', CAMS.amur, 1.4, .3), fl('По нему', CAMS.congo, 1.5, .4), fl('И она два', CAMS.parana, 1.5, .4),
+  fl('На ней одна', CAMS.kz2, 1.3, .45), [WT('Иртыш начинается', 'Иртыш') - .2, CAMS.irt1, 1.0], [WT('Иртыш начинается', 'впадает'), CAMS.irt2, 1.4], [WT('Иртыш начинается', 'России'), CAMS.ob, 1.2],
+  fl('Приток', CAMS.huang, 1.4, .35), fl('Её зовут', CAMS.yen, 1.3, .3), fl('Начинается в Монголии', CAMS.world, 1.3, .3), fl('Почти', CAMS.miss, 1.5, .3), fl('Самая длинная в Северной', CAMS.yang, 1.7, .45),
+  fl('И на ней самая', CAMS.amaz, 1.7, .45), fl('Но некоторые', CAMS.nile, 1.5, .4), fl('Его бассейн', CAMS.end, 1.3), [END, CAMS.end]];
+const arr = q => KEYS.find(k => k[1] === CAMS[q])[0] + .05;
+// river draw windows [t0, t1] (start when the camera arrives)
+const DRAW = {
+  amur: [arr('amur'), E('Четыре тысячи') + .45], congo: [arr('congo'), E('Самая глубокая') - .1], parana: [arr('parana'), arr('parana') + 2.0],
+  huang: [arr('huang'), E('Жёлтая река') + .6], yenisei: [arr('yen'), WT('Начинается в Монголии', 'делит')], missmiss: [arr('miss'), E('Самая длинная в Северной') - .1],
+  yangtze: [arr('yang'), arr('yang') + 2.8], amazon: [arr('amaz'), E('Шесть тысяч четыреста.') - .05], nile: [arr('nile'), E('Шесть тысяч шестьсот') - .1] };
+// Ob–Irtysh: progress keyed to the narration
+const uZ = uAt(R.obirtysh, [84.0, 48.0]), uBorder = uAt(R.obirtysh, [85.5, 47.95]), uOsk = uAt(R.obirtysh, [82.6, 49.97]), uSem = uAt(R.obirtysh, [80.25, 50.42]), uPav = uAt(R.obirtysh, [76.95, 52.3]),
+      uOmsk = uAt(R.obirtysh, [73.38, 54.98]), uConf = R.irtysh.L / R.obirtysh.L;
+const OBK = [[t7 + .3, 0], [WT('Иртыш начинается', 'Китае') + .3, uBorder], [WT('Иртыш начинается', 'Оскемен'), uOsk], [WT('Иртыш начинается', 'Семей'), uSem],
+             [WT('Иртыш начинается', 'Павлодар'), uPav], [WT('Иртыш начинается', 'впадает'), uOmsk], [WT('Иртыш начинается', 'Обь'), uConf], [E('Иртыш начинается') + 1.6, 1]];
+function obU(T) { if (T <= OBK[0][0]) return 0; for (let i = 0; i < OBK.length - 1; i++) { const [a, u0] = OBK[i], [b, u1] = OBK[i + 1]; if (T <= b) return lerp(u0, u1, i === 0 ? seg(T, a, b) : ease(seg(T, a, b)) * .5 + seg(T, a, b) * .5); } return 1; }
+const CUES = []; const cue = (t, k, g = 1) => CUES.push({ t: +t.toFixed(3), k, g });
+// ---------------------------------------------------------------- sound cues
+[t10, t9, t8, t7, t6, t5, t4, t3, t2, t1].forEach(t => cue(t - .05, 'rank'));
+KEYS.slice(1).forEach(k => { if (k[2] && k[2] > .8) cue(k[0] - k[2], 'whoosh'); });
+for (const [k, [a, b]] of Object.entries(DRAW)) { cue(a, 'flow_on'); cue(b, 'flow_off'); cue(b, 'pop'); }
+cue(t7 + .3, 'flow_on'); cue(E('Иртыш начинается') + 1.6, 'flow_off');
+cue(tNash - .05, 'nasha');
+cue(tLeft, 'boom'); cue(WT('Почти', 'Почти'), 'pop');
+cue(tCTA + 1.4, 'rise'); cue(END - 1.9, 'end');
+// --------------------------------------------------------------------- render
+const done = (k, T) => T > DRAW[k]?.[1];
+function render(T) {
+  setCam(camAt(KEYS, T));
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#607E8C'; ctx.fillRect(0, 0, W, H);
+  drawTiles();
+  const satA = 1 - ease(seg(T, 3.9, 4.75));
+  drawSat(satA);
+  drawBorders(.5 + .5 * (1 - satA));
+  // ---------------- opening: Kazakhstan on satellite, its four rivers blink with «?»
+  if (T < t10 + 1.2) {
+    const a = 1 - ease(seg(T, t10 - .1, t10 + .6));
+    countryFill('KAZ', C.amber, a * ap(T, .15, .6));
+    const tq = [1.0, 1.7, 2.4, 3.1];
+    ['irtysh_kz', 'syr', 'ili', 'ural'].forEach((k, i) => {
+      const t0 = tq[i], on = Math.max(win(T, t0, t0 + .75, .15, .3), win(T, S('Знаешь'), S('Знаешь') + 1.0, .15, .3));
+      if (on <= 0) return; ctx.save(); ctx.globalAlpha = on * a; ctx.lineJoin = ctx.lineCap = 'round';
+      for (const l of KZR[k]) { const pts = l.map(q => P(q[0], q[1])); strokeScreen(pts, 18, rgba(C.blue, .28)); strokeScreen(pts, 7, rgba(C.blue, .95)); strokeScreen(pts, 2.4, C.core); }
+      ctx.restore();
+      const lab = { irtysh_kz: [77.5, 52.8], syr: [65.8, 44.6], ili: [77.8, 44.6], ural: [51.6, 49.8] }[k];
+      serif('?', P(...lab)[0], P(...lab)[1] - 10, 74, { a: on * a, col: C.amber, scale: .7 + .3 * on });
+    });
+    tq.forEach(t => cue(t, 'blink', .5));
+    const ta = win(T, .2, t10 + .3, .5, .5);
+    serif('ТОП-10', W / 2, 330, 120, { a: ta, col: C.amber, ls: 6 });
+    serif('САМЫХ ДЛИННЫХ РЕК', W / 2, 440, 66, { a: ta, ls: 3 });
+  }
+  // ---------------- rivers already shown stay as thin turquoise lines
+  const fade = k => ap(T, DRAW[k][1] + .3, .8);
+  for (const k of ['amur', 'congo', 'parana', 'huang', 'yenisei', 'missmiss', 'yangtze', 'amazon', 'nile']) if (T > DRAW[k][1] + .3) thinRiver(R[k], fade(k));
+  if (T > S('И фишка')) thinRiver(R.obirtysh, ap(T, S('И фишка'), .8));
+  // ---------------- #10 Amur
+  if (T > DRAW.amur[0] && T < t9 + 1.4) {
+    const [a0, a1] = DRAW.amur, u = easeIO(seg(T, a0, a1)), A = 1 - ap(T, E('По нему') - .05, .5);
+    // border Russia–China dashed along the river
+    const tb = S('По нему'); const ub = ap(T, tb, 1.2);
+    if (ub > 0) { const u0 = uAt(R.amur, [117.8, 49.6]); const pts = screenPts(R.amur, u0, lerp(u0, 1 - .02, ub)).map(p => [p[0], p[1] - 12]);
+      ctx.save(); ctx.globalAlpha = A; ctx.setLineDash([16, 12]); ctx.lineCap = 'round'; strokeScreen(pts, 6, 'rgba(255,255,255,.9)'); strokeScreen(pts, 3, C.red); ctx.restore();
+      serif('РОССИЯ', ...P(124, 53.7), 50, { a: A * ap(T, tb + .2), ls: 4 }); serif('КИТАЙ', ...P(126.5, 46.6), 50, { a: A * ap(T, WT('По нему', 'Китая')), ls: 4 }); }
+    glowRiver(R.amur, u, C.blue, { a: A });
+    pin(...R.amur.pts[0], null, A * ap(T, a0)); tag(...R.amur.pts[0], 'исток', A * ap(T, a0 + .1), { dx: -20, dy: 34, align: 'left' });
+    pin(...R.amur.pts.at(-1), null, A * ap(T, a1)); tag(...R.amur.pts.at(-1), 'устье', A * ap(T, a1 + .05), { dx: -24, dy: 38, align: 'right' });
+    serif('Тихий океан', ...P(147.5, 47.5), 34, { a: A * ap(T, a1 + .2), rot: -.3 });
+  }
+  header(T, 10, 'Амур', 4444, t10, WT('Десятое', 'Амур'), DRAW.amur[0], DRAW.amur[1], t9 + .1);
+  // ---------------- #9 Congo
+  if (T > DRAW.congo[0] - .5 && T < t8 + 1.4) {
+    const [a0, a1] = DRAW.congo, u = easeIO(seg(T, a0, a1)), A = Math.min(ap(T, a0 - .5, .4), 1 - ap(T, E('И она два') + .1, .5));
+    const te = S('И она два'); const ea = A * ap(T, te - .2, .5);
+    if (ea > 0) { ctx.save(); ctx.globalAlpha = ea; const y = P(0, 0)[1]; ctx.setLineDash([22, 14]); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W * ap(T, te - .2, .7), y); ctx.stroke(); ctx.restore();
+      serif('экватор', 150, P(0, 0)[1] - 34, 40, { a: ea }); }
+    glowRiver(R.congo, u, C.blue, { a: A });
+    pin(...R.congo.pts[0], null, A * ap(T, a0)); tag(...R.congo.pts[0], 'исток', A * ap(T, a0 + .1), { dx: 22, dy: 6 });
+    pin(...R.congo.pts.at(-1), null, A * ap(T, a1)); tag(...R.congo.pts.at(-1), 'устье', A * ap(T, a1 + .05), { dx: 6, dy: 44, align: 'left' });
+    // deepest: tag
+    pill(...P(14.5, -7.6), 'глубина > 220 м', { a: A * win(T, S('Самая глубокая'), te + .3, .3, .3), size: 34, bga: .6 });
+    // equator crossings: a bright pulse travels along the river and rings on each crossing
+    const p0 = te + .35, p1 = E('И она два') + .15;
+    if (T > p0 && T < p1 + .6) { const v = easeIO(seg(T, p0, p1)); const q = at(R.congo, v), [x, y] = P(q[0], q[1]);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 46); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, rgba(C.amber, .7)); g.addColorStop(1, rgba(C.amber, 0)); ctx.save(); ctx.globalAlpha = A * (1 - seg(T, p1, p1 + .5)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 46, 0, 7); ctx.fill(); ctx.restore(); }
+    // crossings
+    const cr = []; for (let i = 1; i < R.congo.pts.length; i++) if ((R.congo.pts[i - 1][1] < 0) !== (R.congo.pts[i][1] < 0)) cr.push(i);
+    const cx = cr.length > 2 ? [cr[0], cr[cr.length - 1]] : cr;
+    cx.forEach((i, k) => { const uc = R.congo.cum[i] / R.congo.L; const tc = lerp(p0, p1, (() => { let lo = 0, hi = 1; for (let n = 0; n < 30; n++) { const m = (lo + hi) / 2; easeIO(m) < uc ? lo = m : hi = m; } return lo; })());
+      if (T > tc) { const [x, y] = P(...R.congo.pts[i]); const w = seg(T, tc, tc + .9); ctx.save(); ctx.globalAlpha = A * (1 - w); ctx.strokeStyle = C.amber; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(x, y, 14 + 70 * easeOut(w), 0, 7); ctx.stroke(); ctx.restore();
+        pill(x, y - 70, `${k + 1}`, { a: A * win(T, tc, p1 + 1.2, .2, .3), size: 36, bga: .7 }); }
+      if (!CUES.some(c => c.k === 'ding' && Math.abs(c.t - tc) < .01)) cue(tc, 'ding'); });
+  }
+  header(T, 9, 'Конго', 4700, t9, WT('Девятое', 'Конго'), DRAW.congo[0], DRAW.congo[1], t8 + .1);
+  // ---------------- #8 Paraná
+  if (T > DRAW.parana[0] - .5 && T < tNash + 1.0) {
+    const [a0, a1] = DRAW.parana, u = easeIO(seg(T, a0, a1)), A = Math.min(ap(T, a0 - .5, .4), 1 - ap(T, E('На ней одна') + .05, .5));
+    glowRiver(R.parana, u, C.blue, { a: A });
+    pin(...R.parana.pts[0], null, A * ap(T, a0)); tag(...R.parana.pts[0], 'исток', A * ap(T, a0 + .1), { dx: -22, dy: -36, align: 'right' });
+    pin(...R.parana.pts.at(-1), null, A * ap(T, a1)); tag(...R.parana.pts.at(-1), 'устье', A * ap(T, a1 + .05), { dx: -20, dy: 40, align: 'right' });
+    const td = WT('На ней одна', 'ГЭС') - .15;
+    serif('БРАЗИЛИЯ', ...P(-49.0, -21.3), 44, { a: A * ap(T, td - .3), ls: 3 }); serif('ПАРАГВАЙ', ...P(-58.3, -23.6), 40, { a: A * ap(T, td - .1), ls: 3 });
+    damIcon(-54.59, -25.41, A * ap(T, td, .45), 'ГЭС Итайпу', { dx: 0, dy: 76 });
+    if (T > td) cue(td, 'dam');
+  }
+  header(T, 8, 'Парана', 4880, t8, WT('Восьмое', 'Парана'), DRAW.parana[0], DRAW.parana[1], tNash);
+  // ---------------- «А вот и наша!» + #7 Ob–Irtysh
+  if (T > tNash - .1 && T < t6 + 1.2) {
+    const A = 1 - ap(T, E('Приток') - .05, .5);
+    countryFill('KAZ', C.amber, A * win(T, tNash + .1, WT('Иртыш начинается', 'впадает') + .6, .5, .8) * .9);
+    const sc = easeOut(seg(T, tNash, tNash + .3)), na = win(T, tNash, t7 + .2, .2, .35);
+    serif('НАША!', W / 2, 760, 150, { a: na, col: C.amber, scale: .7 + .3 * sc + .03 * Math.sin(T * 20) * (1 - sc), ls: 6 });
+    const u = obU(T);
+    // Irtysh line: blue, Kazakhstan part green
+    if (u > 0) {
+      glowRiver(R.obirtysh, u, C.blue, { a: A });
+      // green overlay for the Kazakh section
+      const i0 = KZ_MASK.indexOf(true), i1 = KZ_MASK.lastIndexOf(true); const uk0 = R.obirtysh.cum[i0] / R.obirtysh.L, uk1 = R.obirtysh.cum[i1] / R.obirtysh.L;
+      if (u > uk0) glowRiver(R.obirtysh, Math.min(u, uk1), C.green, { a: A, u0: uk0, head: u < uk1, core: '#EFFFF3' });
+    }
+    pin(...R.obirtysh.pts[0], null, A * ap(T, t7 + .3)); tag(...R.obirtysh.pts[0], 'исток', A * ap(T, t7 + .4), { dx: 22, dy: 10 });
+    const cf = 1 - ap(T, S('И фишка') - .1, .4);
+    tag(84.3, 47.3, 'оз. Зайсан', A * cf * win(T, WT('Иртыш начинается', 'Китае') + .2, WT('Иртыш начинается', 'впадает') + .5), { dx: -30, dy: 40, size: 28, align: 'right' });
+    const city = (nm, ll, t, o = {}) => { pin(ll[0], ll[1], nm, A * cf * ap(T, t, .35), { size: o.size ?? 40, dy: o.dy ?? -42, dx: o.dx ?? 0, align: o.align, col: o.col }); if (T > t) cue(t, 'pin'); };
+    city('Өскемен', [82.6, 49.97], WT('Иртыш начинается', 'Оскемен'), { dx: 26, dy: -38, align: 'left' });
+    city('Семей', [80.25, 50.42], WT('Иртыш начинается', 'Семей'), { dx: -20, dy: -40, align: 'right' });
+    city('Павлодар', [76.95, 52.3], WT('Иртыш начинается', 'Павлодар'), { dx: 26, dy: -6, align: 'left' });
+    city('Омск', [73.38, 54.98], WT('Иртыш начинается', 'впадает') + .2, { dx: 22, dy: -10, align: 'left', size: 36 });
+    city('Ханты-Мансийск', [69.02, 61.0], WT('Иртыш начинается', 'Обь'), { dx: 24, dy: 10, align: 'left', size: 34, col: '#fff' });
+    tag(...R.obirtysh.pts.at(-1), 'устье', A * cf * ap(T, E('Иртыш начинается') + 1.6), { dx: 24, dy: 10 });
+    serif('Карское море', ...P(68.5, 72.6), 34, { a: A * cf * ap(T, E('Иртыш начинается') + 1.7) });
+    // fact: Irtysh longer than Ob — two lines side by side + bars card
+    const tf = S('И фишка'), tp = S('Приток'), fa = A * win(T, tf, t6 + .3, .4, .4);
+    if (fa > 0) {
+      ctx.save(); ctx.globalAlpha = fa * .6; ctx.fillStyle = 'rgba(20,16,40,.0)'; ctx.restore();
+      glowRiver(R.irtysh, 1, C.blue, { a: fa, head: false }); glowRiver(R.obup, easeIO(seg(T, tf + .2, tf + 1.2)), '#FFFFFF', { a: fa, core: '#fff' });
+      serif('Обь', ...P(80.3, 57.8), 44, { a: fa * ap(T, tf + .8) }); serif('Иртыш', ...P(77.5, 50.9), 44, { a: fa * ap(T, tf + .4) });
+      // bars
+      const bx = 120, by = 390, bw = 840, k = easeOut(seg(T, WT('И фишка', 'Иртыш'), WT('И фишка', 'Иртыш') + .8)), k2 = easeOut(seg(T, WT('И фишка', 'Оби'), WT('И фишка', 'Оби') + .8));
+      const pc = 1 + .06 * Math.exp(-Math.max(0, T - tp) * 5) * (T > tp ? 1 : 0);
+      ctx.save(); ctx.globalAlpha = fa; ctx.translate(W / 2, by + 60); ctx.scale(pc, pc); ctx.translate(-W / 2, -by - 60);
+      shadow(.3, 18, 5); ctx.beginPath(); ctx.roundRect(bx - 30, by - 40, bw + 60, 170, 30); ctx.fillStyle = rgba(C.navy, .55); ctx.fill(); noShadow(); ctx.lineWidth = 2; ctx.strokeStyle = rgba(C.amber, .7); ctx.stroke();
+      const bar = (y, frac, col, name, km, kk) => { ctx.beginPath(); ctx.roundRect(bx, y, 10 + (bw - 260) * frac * kk, 26, 13); ctx.fillStyle = col; ctx.fill();
+        font(36, 700, 'IN'); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(`${name}  ${fmt(km * kk)} км`, bx, y - 0); };
+      const yb = (y, frac, col, name, km, kk) => { font(34, 600, 'IN'); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(name, bx, y + 13);
+        ctx.beginPath(); ctx.roundRect(bx + 150, y, (bw - 360) * frac * kk + 8, 26, 13); ctx.fillStyle = col; ctx.fill();
+        font(36, 700, 'IN'); ctx.fillText(`${fmt(km * kk)} км`, bx + 150 + (bw - 360) * frac * kk + 24, y + 13); };
+      yb(by - 5, 1, C.blue, 'Иртыш', 4248, k); yb(by + 75, 3650 / 4248, '#F4F1EA', 'Обь', 3650, k2);
+      ctx.restore();
+      if (T > tp) { serif('приток длиннее реки!', W / 2, by + 190, 54, { a: fa * ap(T, tp, .3), col: C.amber }); cue(tp, 'punch'); }
+    }
+  }
+  header(T, 7, 'Обь — Иртыш', 5410, t7, WT('Седьмое', 'Иртышом'), t7 + 1.6, E('Пять тысяч четыреста'), S('И фишка') + .1);
+  // ---------------- #6 Huang He
+  if (T > DRAW.huang[0] - .5 && T < t5 + 1.4) {
+    const [a0, a1] = DRAW.huang, u = easeIO(seg(T, a0, a1)), A = Math.min(ap(T, a0 - .5, .4), 1 - ap(T, E('Её зовут') - .05, .5));
+    // loess dust drifting along the river
+    const la = A * win(T, S('Жёлтая,'), t5 + .3, .5, .5);
+    if (la > 0) { ctx.save(); for (let i = 0; i < 140; i++) { const h = (i * 0.618) % 1, q = at(R.huang, (h + T * .02) % 1), [x, y] = P(q[0], q[1]); const ox = Math.sin(i * 12.9) * 34, oy = Math.cos(i * 7.3) * 30 - ((T * 18 + i * 9) % 40);
+      ctx.globalAlpha = la * (.35 + .35 * Math.sin(i + T * 3) ** 2); ctx.fillStyle = '#E8C77A'; ctx.beginPath(); ctx.arc(x + ox, y + oy, 3 + (i % 3), 0, 7); ctx.fill(); } ctx.restore(); }
+    glowRiver(R.huang, u, C.yellow, { a: A, core: '#FFF4D6' });
+    pin(...R.huang.pts[0], null, A * ap(T, a0)); tag(...R.huang.pts[0], 'исток', A * ap(T, a0 + .1), { dx: -10, dy: 40, align: 'left' });
+    pin(...R.huang.pts.at(-1), null, A * ap(T, a1)); tag(...R.huang.pts.at(-1), 'устье', A * ap(T, a1 + .05), { dx: -14, dy: 42, align: 'right' });
+    pill(...P(106.5, 40.9), 'лёссовая пыль', { a: A * win(T, WT('Жёлтая,', 'лёссовой') - .2, S('Её зовут'), .3, .3), size: 34, bga: .6 });
+    // flood rings + «горе Китая»
+    const tg = WT('Её зовут', 'горем'), ga = A * ap(T, tg - .1, .35);
+    if (ga > 0) { const c = P(116.2, 35.4); for (let k = 0; k < 3; k++) { const w = ((T - tg) * .7 + k / 3) % 1; ctx.save(); ctx.globalAlpha = ga * (1 - w) * .9; ctx.strokeStyle = '#7FC4FF'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(c[0], c[1], 30 + 120 * w, 18 + 70 * w, 0, 0, 7); ctx.stroke(); ctx.restore(); }
+      pill(c[0], c[1] - 110, '«горе Китая»', { a: ga, size: 44, scale: .85 + .15 * easeOut(seg(T, tg, tg + .3)) }); cue(tg, 'flood'); }
+  }
+  header(T, 6, 'Хуанхэ', 5464, t6, WT('Шестое', 'Хуанхэ'), DRAW.huang[0], DRAW.huang[1], t5 + .1);
+  // ---------------- #5 Yenisei
+  if (T > DRAW.yenisei[0] - .5 && T < tLeft + 1.4) {
+    const [a0, a1] = DRAW.yenisei, u = easeIO(seg(T, a0, a1)), A = Math.min(ap(T, a0 - .5, .4), 1 - ap(T, E('Начинается в Монголии') - .05, .5));
+    const td = WT('Начинается в Монголии', 'делит'), da = A * ap(T, td, .5);
+    if (da > 0) { serif('Западная', ...P(76.5, 63.5), 46, { a: da }); serif('Сибирь', ...P(76.5, 62.0), 46, { a: da }); serif('Восточная', ...P(100.5, 64.0), 46, { a: da * ap(T, WT('Начинается в Монголии', 'восточную') - .1) }); serif('Сибирь', ...P(100.5, 62.5), 46, { a: da * ap(T, WT('Начинается в Монголии', 'восточную') - .1) }); }
+    glowRiver(R.yenisei, u, C.blue, { a: A });
+    const tb = WT('Начинается в Монголии', 'Байкал'); serif('Байкал', ...P(110.6, 54.6), 40, { a: A * ap(T, tb - .1) }); if (T > tb) cue(tb, 'pin');
+    pin(...R.yenisei.pts[0], 'Монголия', A * ap(T, WT('Начинается в Монголии', 'Монголии') - .2), { size: 36, dy: 44 }); tag(...R.yenisei.pts[0], 'исток', A * ap(T, a0 + .1), { dx: 22, dy: -6 });
+    pin(...R.yenisei.pts.at(-1), null, A * ap(T, a1)); tag(...R.yenisei.pts.at(-1), 'устье', A * ap(T, a1 + .05), { dx: 22, dy: 6 });
+  }
+  header(T, 5, 'Енисей', 5540, t5, WT('Пятое', 'Енисей'), DRAW.yenisei[0], DRAW.yenisei[1], tLeft + .1);
+  // ---------------- «Осталось 4»
+  { const a = win(T, tLeft + .1, t4 + .3, .35, .4); if (a > 0) { const sc = easeOut(seg(T, tLeft + .1, tLeft + .45));
+      serif('ОСТАЛОСЬ 4', W / 2, 520, 120, { a, col: C.amber, scale: .8 + .2 * sc, ls: 4 });
+      const tp = WT('Почти', 'Почти'), pa = ap(T, tp - .05, .25);
+      serif((pa > .5 ? '≈ ' : '> ') + '6 000 км', W / 2, 650, 70, { a: a * ap(T, WT('Дальше', 'шести') - .2) });
+      if (pa > 0) { ctx.save(); ctx.globalAlpha = a * pa; font(40, 600, 'IN'); ctx.textAlign = 'center'; shadow(.7, 8, 2); ctx.fillStyle = '#fff'; ctx.fillStyle = C.amber; ctx.fillText('…почти', W / 2, 730); ctx.restore(); }
+  } }
+  // ---------------- #4 Mississippi–Missouri
+  if (T > DRAW.missmiss[0] - .5 && T < t3 + 1.4) {
+    const [a0, a1] = DRAW.missmiss, u = easeIO(seg(T, a0, a1)), A = Math.min(ap(T, a0 - .5, .4), 1 - ap(T, E('Самая длинная в Северной') - .05, .5));
+    serif('США', ...P(-100, 42.5), 64, { a: A * ap(T, t4 + .4), ls: 6 });
+    glowRiver(R.missmiss, u, C.blue, { a: A });
+    pin(...R.missmiss.pts[0], null, A * ap(T, a0)); tag(...R.missmiss.pts[0], 'исток', A * ap(T, a0 + .1), { dx: 22, dy: -10 });
+    pin(...R.missmiss.pts.at(-1), null, A * ap(T, a1)); tag(...R.missmiss.pts.at(-1), 'устье', A * ap(T, a1 + .05), { dx: 22, dy: 10 });
+    serif('Мексиканский залив', ...P(-90.5, 26.2), 38, { a: A * ap(T, a1 + .1) });
+  }
+  header(T, 4, 'Миссисипи — Миссури', 5971, t4, WT('Четвёртое', 'Миссисипи'), DRAW.missmiss[0], DRAW.missmiss[1], t3 + .1);
+  // ---------------- #3 Yangtze
+  if (T > DRAW.yangtze[0] - .5 && T < t2 + 1.4) {
+    const [a0, a1] = DRAW.yangtze, u = easeIO(seg(T, a0, a1)), A = Math.min(ap(T, a0 - .5, .4), 1 - ap(T, E('И на ней самая') - .05, .5));
+    const tc = WT('Самая длинная река', 'целиком') - .2; countryFill('CHN', C.amber, A * win(T, tc, S('И на ней самая') + .4, .5, .5));
+    serif('КИТАЙ', ...P(104, 35.5), 64, { a: A * win(T, tc + .1, S('И на ней самая') + .4, .4, .5), ls: 6 });
+    pill(...P(103, 33.2), 'целиком в одной стране', { a: A * win(T, WT('Самая длинная река', 'одной') - .2, S('И на ней самая') + .3, .3, .3), size: 34, bga: .6 });
+    glowRiver(R.yangtze, u, C.blue, { a: A });
+    pin(...R.yangtze.pts[0], null, A * ap(T, a0)); tag(...R.yangtze.pts[0], 'исток', A * ap(T, a0 + .1), { dx: -10, dy: -36, align: 'left' });
+    pin(...R.yangtze.pts.at(-1), null, A * ap(T, a1)); tag(...R.yangtze.pts.at(-1), 'устье', A * ap(T, a1 + .05), { dx: -14, dy: 42, align: 'right' });
+    const td = WT('И на ней самая', 'ГЭС') - .2; damIcon(111.0, 30.82, A * ap(T, td, .45), 'ГЭС «Три ущелья»', { dy: 78 }); if (T > td) cue(td, 'dam');
+  }
+  header(T, 3, 'Янцзы', 6300, t3, WT('Третье', 'Янцзы'), DRAW.yangtze[0], DRAW.yangtze[1], t2 + .1);
+  // ---------------- #2 Amazon
+  if (T > DRAW.amazon[0] - .5 && T < t1 + 1.4) {
+    const [a0, a1] = DRAW.amazon, u = easeIO(seg(T, a0, a1)), A = Math.min(ap(T, a0 - .5, .4), 1 - ap(T, E('Но некоторые') - .05, .5));
+    glowRiver(R.amazon, u, C.blue, { a: A });
+    pin(...R.amazon.pts[0], null, A * ap(T, a0)); tag(...R.amazon.pts[0], 'исток', A * ap(T, a0 + .1), { dx: 22, dy: 8 });
+    pin(...R.amazon.pts.at(-1), null, A * ap(T, a1)); tag(...R.amazon.pts.at(-1), 'устье', A * ap(T, a1 + .05), { dx: -18, dy: 44, align: 'right' });
+    serif('Атлантический океан', ...P(-43, 4.6), 34, { a: A * ap(T, a1 + .1) });
+    const ts = S('Но некоторые'); const sa = A * win(T, ts - .1, t1 + .2, .3, .35);
+    if (sa > 0) { const bl = .75 + .25 * Math.sin((T - ts) * 9) ** 2; pill(420, 300 + 238, 'спор?', { align: 'left', a: sa * bl, size: 46, bg: C.red, bga: .7, border: '#fff', scale: .85 + .15 * easeOut(seg(T, ts, ts + .3)) }); cue(ts, 'pop');
+      // dashed "maybe longer" extension beyond the mouth arrow
+    }
+  }
+  header(T, 2, 'Амазонка', 6400, t2, WT('Второе', 'Амазонка'), DRAW.amazon[0], DRAW.amazon[1], t1 + .1);
+  // ---------------- #1 Nile
+  if (T > DRAW.nile[0] - .5 && T < tCTA + 1.4) {
+    const [a0, a1] = DRAW.nile, u = easeIO(seg(T, a0, a1)), A = Math.min(ap(T, a0 - .5, .4), 1 - ap(T, tCTA + .3, .9));
+    const NB = ['TZA', 'UGA', 'RWA', 'BDI', 'COD', 'KEN', 'ETH', 'ERI', 'SSD', 'SDN', 'EGY'];
+    const tb = WT('Его бассейн', 'бассейн'), tb1 = E('Его бассейн') + .1;
+    NB.forEach((c, i) => { const t = lerp(tb, tb1, i / (NB.length - 1)); countryFill(c, C.amber, A * ap(T, t, .3) * .9, true); if (T > t) cue(t, 'tick'); });
+    const n = NB.filter((c, i) => T > lerp(tb, tb1, i / (NB.length - 1))).length;
+    if (n > 0) pill(800, 560, `${n} ${n === 1 ? 'страна' : n < 5 ? 'страны' : 'стран'}`, { a: A * ap(T, tb, .3), size: 50 });
+    glowRiver(R.nile, u, C.blue, { a: A });
+    pin(...R.nile.pts[0], null, A * ap(T, a0)); tag(...R.nile.pts[0], 'исток', A * ap(T, a0 + .1), { dx: -22, dy: 10, align: 'right' });
+    pin(...R.nile.pts.at(-1), null, A * ap(T, a1)); tag(...R.nile.pts.at(-1), 'устье', A * ap(T, a1 + .05), { dx: 22, dy: -10 });
+    serif('Средиземное море', ...P(27.5, 33.6), 36, { a: A * ap(T, a1 + .1) });
+  }
+  header(T, 1, 'Нил', 6650, t1, WT('И первое', 'Нил'), DRAW.nile[0], DRAW.nile[1], tCTA + .2);
+  // ---------------- ending: web of all ten rivers, a river-arrow rises to the profile header, then the brand card
+  if (T > tCTA) {
+    const tw = tCTA + .4, wa = ap(T, tw, .8);
+    if (wa > 0) { // all rivers glow brighter in a wave
+      for (const [k, i] of [['amur', 0], ['congo', 1], ['parana', 2], ['obirtysh', 3], ['huang', 4], ['yenisei', 5], ['missmiss', 6], ['yangtze', 7], ['amazon', 8], ['nile', 9]])
+        glowRiver(R[k], 1, C.blue, { a: wa * (.55 + .45 * Math.sin(T * 3 + i) ** 2), head: false });
+    }
+    // rising stream arrow
+    const ra = seg(T, tCTA + 1.3, tCTA + 2.6), fa = win(T, tCTA + 1.3, END - 1.7, .2, .5);
+    if (fa > 0) { const x = W / 2, yb = 1380, yt = lerp(yb, 330, easeOut(ra)); ctx.save(); ctx.globalAlpha = fa; ctx.lineCap = 'round';
+      const pts = []; for (let y = yb; y >= yt; y -= 10) pts.push([x + Math.sin((y + T * 400) / 60) * 16 * (y - yt) / (yb - 330 + 1), y]);
+      strokeScreen(pts, 70, rgba(C.blue, .18)); strokeScreen(pts, 34, rgba(C.blue, .5)); strokeScreen(pts, 16, rgba(C.blue, .95)); strokeScreen(pts, 6, C.core);
+      if (ra > .2) { const h = easeOut(seg(ra, .2, 1)); ctx.translate(x, yt); ctx.scale(h, h); ctx.beginPath(); ctx.moveTo(0, -70); ctx.lineTo(62, 10); ctx.lineTo(-62, 10); ctx.closePath(); ctx.shadowColor = C.blue; ctx.shadowBlur = 40; ctx.fillStyle = C.core; ctx.fill(); }
+      ctx.restore();
+    }
+  }
+  // brand end card
+  const ea = ease(seg(T, END - 1.9, END - 1.3));
+  if (ea > 0) { ctx.save(); ctx.globalAlpha = ea; ctx.fillStyle = C.navy; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(LOGO_BIG, (W - LOGO_BIG.width) / 2, 760 - LOGO_BIG.height / 2);
+    font(54, 700, 'IN'); ctx.textAlign = 'center'; ctx.fillStyle = C.amber; ctx.fillText('Готовишься к ЕНТ?', W / 2, 1010); font(44, 600, 'IN'); ctx.fillStyle = '#fff'; ctx.fillText('Ссылка в шапке профиля ↑', W / 2, 1080); ctx.restore(); }
+  // logo (white, top centre)
+  if (ea < 1) { ctx.save(); ctx.globalAlpha = .92 * (1 - ea); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 12; ctx.drawImage(LOGO, (W - LOGO.width) / 2, 60); ctx.restore(); }
+  if (T < END - 1.6) subtitle(T);
+}
+window.render = render; window.END = END;
+window.getCues = () => { for (let t = 0; t < END; t += 1 / 30) render(t); const seen = new Set(); return { dur: END, cues: CUES.filter(c => { const k = c.k + Math.round(c.t * 20); if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => a.t - b.t) }; };
+window.camDbg = t => camAt(KEYS, t); window.CAMS = CAMS; window.KEYS = KEYS;
+window.ready = true;
+</script>
+</body></html>
